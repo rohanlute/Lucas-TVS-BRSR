@@ -1574,7 +1574,15 @@ class BRSRDashboardView(TemplateView):
             ).filter(
                 Q(published_at__isnull=True) | Q(published_at__lte=now)
             ).filter(
-                Q(end_datetime__isnull=True) | Q(end_datetime__gte=now)
+                Q(end_datetime__gte=now)
+                | Q(
+                    end_datetime__isnull=True,
+                    start_datetime__isnull=True,
+                )
+                | Q(
+                    end_datetime__isnull=True,
+                    start_datetime__gte=now,
+                )
             )
             published_news = apply_dashboard_audience(published_news).prefetch_related(
                 'plants', 'departments', 'attachments'
