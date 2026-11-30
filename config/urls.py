@@ -33,6 +33,7 @@ urlpatterns = [
     path("goals/", include("apps.goals.urls")),
     path("report/", include("apps.report.urls")),
     path("news_feed/", include("apps.news_feed.urls")),
+    path("vendor_data/", include("apps.vendor_data.urls")),
 ]
 
 

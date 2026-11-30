@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'apps.emission',
     'apps.goals',
     'apps.news_feed',
+    'apps.vendor_data',
     # 
     'rest_framework',
     'channels',
