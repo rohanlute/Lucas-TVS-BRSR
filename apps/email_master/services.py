@@ -42,8 +42,11 @@ class EmailService:
             if html_content:
                 email.attach_alternative(html_content, "text/html")
 
-            email.send(fail_silently=False)
-            return True
+            # Django's send() returns the number of messages accepted by the
+            # configured backend. Treat a zero count as a failed delivery so
+            # callers (including News/Event delivery tracking) don't mark it
+            # as sent when the backend accepted nothing.
+            return email.send(fail_silently=False) == 1
 
         except Exception:
             logger.exception("Failed to send email to %s", recipient_email)

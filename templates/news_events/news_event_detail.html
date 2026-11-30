@@ -20,6 +20,25 @@
   margin-top: 2px;
   color: #c79b2d;
 }
+.news-page .publish-submit-btn .publish-spinner {
+  display: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: publish-spin 0.7s linear infinite;
+}
+.news-page .publish-submit-btn.is-loading .publish-spinner {
+  display: inline-block;
+}
+.news-page .publish-submit-btn.is-loading {
+  cursor: wait;
+  opacity: 0.78;
+}
+@keyframes publish-spin {
+  to { transform: rotate(360deg); }
+}
 </style>
 {% endblock %}
 {% block content %}
@@ -120,10 +139,12 @@
           {% endif %}
           {% if perms.news_feed.change_newsevent or request.user.is_superuser %}
           {% if news_event.status == 'SCHEDULED' %}
-          <form method="post" action="{% url 'news_events:news_event_publish' news_event.pk %}">
+          <form method="post" action="{% url 'news_events:news_event_publish' news_event.pk %}" data-publish-form>
             {% csrf_token %}
-            <button class="news-btn news-btn-primary w-100" type="submit">
-              <i class="fas fa-paper-plane"></i> Publish now
+            <button class="news-btn news-btn-primary w-100 publish-submit-btn" type="submit" data-publish-button>
+              <i class="fas fa-paper-plane" data-publish-icon aria-hidden="true"></i>
+              <span data-publish-label>Publish now</span>
+              <span class="publish-spinner" aria-hidden="true"></span>
             </button>
           </form>
           {% endif %}
@@ -192,4 +213,26 @@
     </aside>
   </div>
 </div>
+<script>
+  document.querySelectorAll('[data-publish-form]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      if (form.dataset.submitting === 'true') {
+        event.preventDefault();
+        return;
+      }
+
+      form.dataset.submitting = 'true';
+      const button = form.querySelector('[data-publish-button]');
+      if (!button) return;
+
+      button.disabled = true;
+      button.classList.add('is-loading');
+      button.setAttribute('aria-busy', 'true');
+      const icon = button.querySelector('[data-publish-icon]');
+      const label = button.querySelector('[data-publish-label]');
+      if (icon) icon.hidden = true;
+      if (label) label.textContent = 'Publishing…';
+    });
+  });
+</script>
 {% endblock %}

@@ -186,7 +186,10 @@ EMAIL_USE_SSL = False
 EMAIL_PORT = 587 
 EMAIL_HOST_USER = 'support@ehs.protegk-it.com'
 EMAIL_HOST_PASSWORD = '~Vr83-ancO_d{SLT'
-DEFAULT_FROM_EMAIL = 'BRSR <support@fireinspector.co.in>'
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL",
+    f"BRSR <{EMAIL_HOST_USER}>",
+)
 
 SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:8000").rstrip("/")
 

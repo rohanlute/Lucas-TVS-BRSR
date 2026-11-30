@@ -170,7 +170,7 @@ def _create_delivery(content, delivery_type, channel, scheduled_for, reminder_ru
 
 
 def send_published_announcement_now(content):
-    """Start due email and bell announcement deliveries in background."""
+    """Queue due email announcements and start bell deliveries in background."""
     now = timezone.now()
     deliveries = list(content.delivery_schedules.filter(
         delivery_type=NewsEventDelivery.DeliveryType.ANNOUNCEMENT,
@@ -182,31 +182,81 @@ def send_published_announcement_now(content):
         scheduled_for__lte=now,
     ).order_by("scheduled_for", "pk"))
     if not deliveries:
-        return False
+        return {
+            "email_status": None,
+            "email_error": "",
+            "email_queued": False,
+            "in_app_started": False,
+        }
 
-    try:
-        # This immediate-publish path must not depend on a running Celery
-        # worker. The task's conditional DB claim prevents duplicate sending
-        # if the periodic Celery dispatcher picks up the same row.
-        from .tasks import run_news_event_delivery_in_background
+    # Import lazily to avoid the views/tasks import cycle. The shared claim
+    # prevents a Celery beat run from sending the same delivery twice.
+    from .tasks import run_news_event_delivery_in_background
 
-        started = False
-        for delivery in deliveries:
+    result = {
+        "email_status": None,
+        "email_error": "",
+        "email_queued": False,
+        "in_app_started": False,
+    }
+    for delivery in deliveries:
+        if delivery.channel == NewsEventDelivery.Channel.EMAIL:
+            # Queue SMTP work so publishing never waits for every recipient.
+            # Retry is disabled here: if the broker is down, fall back to the
+            # existing background runner instead of delaying the redirect.
+            try:
+                from .tasks import send_news_event_email_delivery
+
+                send_news_event_email_delivery.apply_async(
+                    args=[delivery.pk],
+                    retry=False,
+                )
+                result["email_queued"] = True
+            except Exception:
+                logger.exception(
+                    "Could not queue News/Event email delivery %s; using background fallback",
+                    delivery.pk,
+                )
+                try:
+                    Thread(
+                        target=run_news_event_delivery_in_background,
+                        args=(delivery.pk,),
+                        name=f"news-event-email-{delivery.pk}",
+                        daemon=True,
+                    ).start()
+                    result["email_queued"] = True
+                except Exception:
+                    logger.exception(
+                        "Could not start News/Event email fallback %s", delivery.pk
+                    )
+            continue
+
+        try:
             Thread(
                 target=run_news_event_delivery_in_background,
                 args=(delivery.pk,),
                 name=f"news-event-delivery-{delivery.pk}",
                 daemon=True,
             ).start()
-            started = True
-        return started
-    except Exception as exc:
-        logger.warning(
-            "Could not start all background News/Event deliveries for item %s: %s",
-            content.pk,
-            exc,
-        )
-        return False
+            result["in_app_started"] = True
+        except Exception:
+            logger.exception(
+                "Could not start in-app News/Event delivery %s", delivery.pk
+            )
+    return result
+
+
+def _published_delivery_message(content, result):
+    """Describe queued email work and any background bell delivery."""
+    parts = ["News/Event published."]
+    if content.send_email:
+        if result["email_queued"]:
+            parts.append("Email queued for background delivery.")
+        else:
+            parts.append("Email could not be queued. Check the delivery record and server logs.")
+    if content.send_in_app and result["in_app_started"]:
+        parts.append("Bell notification is processing in the background.")
+    return " ".join(parts)
 
 
 def refresh_delivery_schedules(content):
@@ -453,6 +503,12 @@ class NewsEventFeedView(LoginRequiredMixin,NewsEventAudienceQuerysetMixin,ListVi
                 status=NewsEvent.Status.PUBLISHED,
                 end_datetime__gte=cutoff,
                 end_datetime__lt=now,
+            ) | Q(
+                is_event=False,
+                status=NewsEvent.Status.PUBLISHED,
+                end_datetime__isnull=True,
+                start_datetime__gte=cutoff,
+                start_datetime__lt=now,
             )
 
             expired_events = Q(
@@ -481,8 +537,15 @@ class NewsEventFeedView(LoginRequiredMixin,NewsEventAudienceQuerysetMixin,ListVi
                     | Q(published_at__lte=now)
                 )
                 & (
-                    Q(end_datetime__isnull=True)
-                    | Q(end_datetime__gte=now)
+                    Q(end_datetime__isnull=False, end_datetime__gte=now)
+                    | Q(
+                        end_datetime__isnull=True,
+                        start_datetime__isnull=True,
+                    )
+                    | Q(
+                        end_datetime__isnull=True,
+                        start_datetime__gte=now,
+                    )
                 )
             ) | Q(
                 is_event=False,
@@ -691,6 +754,9 @@ class NewsEventPublicDetailView(LoginRequiredMixin, DetailView):
         if news_event.end_datetime:
             is_expired = news_event.end_datetime < now
 
+        elif not news_event.is_event and news_event.start_datetime:
+            is_expired = news_event.start_datetime < now
+
         elif news_event.is_event and news_event.start_datetime:
             is_expired = (
                 news_event.start_datetime.date() < timezone.localdate(now)
@@ -844,14 +910,9 @@ class NewsEventMultiFormProcessingMixin:
             and old_status != NewsEvent.Status.PUBLISHED
         ):
             if self.object.send_email or self.object.send_in_app:
-                queued = send_published_announcement_now(self.object)
-                self.success_message = (
-                    "News/Event published successfully. Email and bell notifications "
-                    + (
-                        "started in the background."
-                        if queued
-                        else "will be processed."
-                    )
+                delivery_result = send_published_announcement_now(self.object)
+                self.success_message = _published_delivery_message(
+                    self.object, delivery_result
                 )
 
         messages.success(self.request, self.success_message)
@@ -964,14 +1025,9 @@ class PublishNewsEventView(NewsEventStatusActionView):
             )
 
         if content.send_email or content.send_in_app:
-            queued = send_published_announcement_now(content)
-            self.success_message = (
-                "News/Event published successfully. Email and bell notifications "
-                + (
-                    "started in the background."
-                    if queued
-                    else "will be processed."
-                )
+            delivery_result = send_published_announcement_now(content)
+            self.success_message = _published_delivery_message(
+                content, delivery_result
             )
 
 
