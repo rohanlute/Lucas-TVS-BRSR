@@ -1,0 +1,7 @@
+{% extends "vendor_data_collection/base.html" %}
+{% block title %}Response history | BRSR{% endblock %}
+{% block vdc_content %}
+<div class="page-head"><div><h1>Question response history</h1><div class="muted">{{ response.assignment.assignment_code }} · {{ response.assignment_question.question_code }}</div></div><a class="btn" href="{% url 'vendor_data_collection:submitted-assignment-detail' response.assignment_id %}">← Submitted data</a></div>
+<div class="panel"><h2 class="section-title">{{ response.assignment_question.question_text }}</h2><p><strong>Current answer</strong></p><div class="answer">{{ response.get_answer_value|default:"No answer" }}</div></div>
+<div class="panel"><h2 class="section-title">Activity timeline</h2>{% for h in response.history.all %}<div style="padding:13px 0;border-bottom:1px solid #edf0f5"><strong>{{ h.get_action_display }}</strong><div class="muted small">{{ h.created_at|date:"d M Y H:i:s" }} · {{ h.vendor_contact|default:h.user|default:"System" }}</div>{% if h.change_summary %}<p>{{ h.change_summary }}</p>{% endif %}{% if h.previous_answer %}<div class="small"><b>Previous:</b> {{ h.previous_answer }}</div>{% endif %}{% if h.new_answer %}<div class="small"><b>New:</b> {{ h.new_answer }}</div>{% endif %}</div>{% empty %}<div class="empty">No history recorded.</div>{% endfor %}</div>
+{% endblock %}

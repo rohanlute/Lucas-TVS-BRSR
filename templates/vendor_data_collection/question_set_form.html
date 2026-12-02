@@ -1,0 +1,432 @@
+{% extends "vendor_data_collection/base.html" %}
+{% block title %}{% if object %}Edit{% else %}Create{% endif %} Question Set | BRSR{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-question-set">
+    <div class="vdc-kicker">Question library</div>
+    <div class="page-head">
+        <div>
+            <h1>{% if object %}Edit question set{% else %}Create question set{% endif %}</h1>
+            <div class="muted">Choose reusable questions and arrange their order.</div>
+        </div>
+        <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:question-set-list' %}">
+            <i class="fas fa-arrow-left"></i> Question sets
+        </a>
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %} 
+    {% if item_formset.non_form_errors %}
+    <div class="alert alert-danger" role="alert">{{ item_formset.non_form_errors }}</div>{% endif %}
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="form-layout">
+            <div class="news-card">
+                <!-- Section 1: Set details -->
+                <section class="form-section">
+                    <div class="form-section-title">
+                        <span class="step-number">01</span>
+                        <div>
+                            <h2>Set details</h2>
+                            <p>Name the set, give it a code, and set its status.</p>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        {% for field in form %}
+                        <div class="{% if field.name == 'description' %}col-12{% elif field.field.widget.input_type == 'checkbox' %}col-12{% else %}col-md-6{% endif %} {% if field.errors %}has-error{% endif %}">
+                            {% if field.field.widget.input_type == 'checkbox' %}
+                            <label class="check-panel" for="{{ field.id_for_label }}">
+                                <div>{{ field }}</div>
+                                <div><span class="field-label">{{ field.label }}</span>{% if field.help_text %}
+                                    <div class="field-help">{{ field.help_text }}</div>{% endif %}</div>
+                            </label>
+                            {% else %}
+                            <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required">*</span>{% endif %}</label>
+                            {{ field }} {% if field.help_text %}
+                            <div class="field-help">{{ field.help_text }}</div>{% endif %} {% endif %} {% if field.errors %}
+                            <div class="field-errors">{{ field.errors }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <!-- Section 2: Questions in this set -->
+                <section class="form-section">
+                    <div class="form-section-title">
+                        <span class="step-number">02</span>
+                        <div>
+                            <h2>Questions in this set</h2>
+                            <p>Pick questions from the library and define their display order.</p>
+                        </div>
+                    </div>
+
+                    {{ item_formset.management_form }}
+
+                    <div class="bulk-question-tools">
+                        <label class="field-label" for="bulk-question-category">Bulk add questions by category</label>
+                        <select id="bulk-question-category" class="form-select">
+                            <option value="">Choose a category</option>
+                            {% for category in question_categories %}
+                                <option value="{{ category.pk }}">{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="bulk-question-options" id="bulk-question-options">
+                            {% for question in bulk_questions %}
+                                <label class="bulk-question-option" data-category-id="{{ question.category_id }}" hidden>
+                                    <input type="checkbox" value="{{ question.pk }}">
+                                    <span><strong>{{ question.question_code }}</strong> — {{ question.question_text|truncatechars:130 }}</span>
+                                    <small class="already-added" hidden>Already added</small>
+                                </label>
+                            {% empty %}
+                                <div class="bulk-question-empty">No active questions are available.</div>
+                            {% endfor %}
+                            <div class="bulk-question-empty" id="bulk-question-empty" hidden>
+                                Choose a category to view its questions.
+                            </div>
+                        </div>
+                        <div class="bulk-question-actions">
+                            <button type="button" class="add-row-btn" id="add-selected-questions" disabled>
+                                <i class="fas fa-plus"></i> Add selected questions
+                            </button>
+                            <span id="bulk-question-status" aria-live="polite" style="font-size: 12px; color: #15803d; font-weight: 600;"></span>
+                        </div>
+                    </div>
+
+                    <div class="formset-list" id="formset-list-container">
+                        {% for item in item_formset %}
+                        <div class="formset-row" data-form-index="{{ forloop.counter0 }}">
+                            <div class="formset-row-head">
+                                <span class="formset-row-label">
+                                    <i class="fas fa-grip-vertical"></i>
+                                    Question #<span class="row-number">{{ forloop.counter }}</span>
+                                </span>
+                                <span class="formset-delete-input" hidden>{{ item.DELETE }}</span>
+                                <button type="button" class="remove-question-btn">Remove</button>
+                            </div>
+
+                            {% for hidden in item.hidden_fields %}{{ hidden }}{% endfor %}
+
+                            <div class="row g-3">
+                                {% for field in item.visible_fields %} {% if field.name != 'DELETE' %}
+                                <div class="{% if field.name == 'question' %}col-12{% else %}col-md-6{% endif %} {% if field.errors %}has-error{% endif %}">
+                                    <label class="field-label" for="{{ field.id_for_label }}">
+                                        {{ field.label }}{% if field.field.required %} <span class="required">*</span>{% endif %}
+                                    </label>
+                                    {{ field }} {% if field.help_text %}
+                                    <div class="field-help">{{ field.help_text }}</div>{% endif %} {% if field.errors %}
+                                    <div class="field-errors">{{ field.errors }}</div>{% endif %}
+                                </div>
+                                {% endif %} 
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="formset-empty">
+                            <i class="fas fa-inbox"></i>
+                            <div>No question rows yet. Use the bulk tools above or click "Add another question" below.</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if item_formset.empty_form %}
+                    <!-- Empty form template used by JS to add new rows -->
+                    <template id="empty-form-template">
+                        <div class="formset-row">
+                            <div class="formset-row-head">
+                                <span class="formset-row-label">
+                                    <i class="fas fa-grip-vertical"></i>
+                                    New question
+                                </span>
+                                <span class="formset-delete-input" hidden>{{ item_formset.empty_form.DELETE }}</span>
+                                <button type="button" class="remove-question-btn">Remove</button>
+                            </div>
+                            {% for hidden in item_formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+                            <div class="row g-3">
+                                {% for field in item_formset.empty_form.visible_fields %} {% if field.name != 'DELETE' %}
+                                <div class="{% if field.name == 'question' %}col-12{% else %}col-md-6{% endif %}">
+                                    <label class="field-label" for="{{ field.id_for_label }}">
+                                        {{ field.label }}{% if field.field.required %} <span class="required">*</span>{% endif %}
+                                    </label>
+                                    {{ field }} {% if field.help_text %}
+                                    <div class="field-help">{{ field.help_text }}</div>{% endif %}
+                                </div>
+                                {% endif %} {% endfor %}
+                            </div>
+                        </div>
+                    </template>
+
+                    <button type="button" class="add-row-btn" id="add-row-btn">
+                        <i class="fas fa-plus"></i> Add another question
+                    </button>
+                    {% endif %}
+                </section>
+
+                <div class="form-actions">
+                    <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:question-set-list' %}">Cancel</a>
+                    <button class="news-btn news-btn-primary" type="submit">
+                        <i class="far fa-save"></i> {% if object %}Save changes{% else %}Save question set{% endif %}
+                    </button>
+                </div>
+            </div>
+
+            <aside class="d-flex flex-column gap-3">
+                <section class="news-card">
+                    <div class="news-card-head">
+                        <h2><i class="fas fa-info-circle me-2 text-primary"></i>Set setup</h2></div>
+                    <div class="news-card-body">
+                        <div class="status-note"><i class="fas fa-layer-group"></i>
+                            <div>Question sets bundle questions for vendor assignments. Keep codes short and unique.</div>
+                        </div>
+                        <div class="status-note" style="background:#f6f8fc;color:#4b5563"><i class="fas fa-snowflake"></i>
+                            <div>Editing a set never changes questions already snapshotted into an assignment.</div>
+                        </div>
+                    </div>
+                </section>
+            </aside>
+        </div>
+    </form>
+</div>
+
+<style>
+    .vdc-question-set .form-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
+    .vdc-question-set .news-card{background:#fff;border:1px solid #e5eaf0;border-radius:16px;box-shadow:0 4px 16px rgba(23,43,77,.045);overflow:hidden}
+    .vdc-question-set .form-section{padding:27px 30px;border-bottom:1px solid #edf0f4}
+    .vdc-question-set .form-section-title{display:flex;gap:13px;margin-bottom:22px}
+    .vdc-question-set .form-section-title h2{font-size:16px;font-weight:700;margin:0 0 5px}
+    .vdc-question-set .form-section-title p{font-size:12.5px;color:#7d8999;margin:0}
+    .vdc-question-set .step-number{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:#eef4ff;color:#1647b8;font-weight:750}
+    .vdc-question-set .field-label{display:block;margin:0 0 8px;color:#344256;font-size:12.5px;font-weight:650}
+    .vdc-question-set input:not([type=checkbox]),.vdc-question-set select,.vdc-question-set textarea{width:100%;min-height:43px;padding:10px 12px;border:1px solid #dce3eb;border-radius:8px;background:#fff;color:#344256;font-size:13px}
+    .vdc-question-set textarea{min-height:100px}
+    .vdc-question-set .field-help{margin-top:6px;color:#7d8999;font-size:11.5px}
+    .vdc-question-set .field-errors{margin-top:5px;color:#b42318;font-size:12px}
+    .vdc-question-set .check-panel{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #e5eaf0;border-radius:10px;background:#fbfcfe}
+    .vdc-question-set .form-actions{display:flex;justify-content:flex-end;gap:9px;padding:18px 30px}
+    .vdc-question-set .form-layout>aside{position:sticky;top:18px}
+    .vdc-question-set .news-card-head{padding:17px 19px;border-bottom:1px solid #edf0f4}
+    .vdc-question-set .news-card-head h2{font-size:14px;margin:0}
+    .vdc-question-set .news-card-body{padding:18px 19px}
+    .vdc-question-set .status-note{display:flex;gap:9px;padding:11px;border-radius:9px;background:#eef4ff;color:#1e3a8a;font-size:11.5px;line-height:1.55}
+    .vdc-question-set .status-note+.status-note{margin-top:10px}
+    
+    /* ---------- Formset rows ---------- */
+    .vdc-question-set .formset-list{display:flex;flex-direction:column;gap:12px}
+    .vdc-question-set .formset-row{border:1px solid #e5eaf0;border-radius:12px;padding:16px 16px 6px;background:#fbfcfe; transition: opacity 0.2s ease;}
+    .vdc-question-set .formset-row[hidden] { display: none !important; }
+    .vdc-question-set .formset-row-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #e5eaf0}
+    .vdc-question-set .formset-row-label{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#6b7385}
+    .vdc-question-set .formset-row-label i{opacity:.55}
+    .vdc-question-set .remove-question-btn{border:1px solid #fecaca;border-radius:7px;background:#fff7f7;color:#b42318;padding:6px 10px;font-size:11.5px;font-weight:650;cursor:pointer; transition: background 0.15s ease;}
+    .vdc-question-set .remove-question-btn:hover{background:#fef2f2}
+    
+    .vdc-question-set .bulk-question-tools{padding:16px;margin-bottom:16px;border:1px solid #e5eaf0;border-radius:11px;background:#fbfcfe}
+    .vdc-question-set .bulk-question-options{display:grid;gap:7px;max-height:270px;overflow-y:auto;margin-top:12px}
+    .vdc-question-set .bulk-question-option{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid #e5eaf0;border-radius:8px;background:#fff;font-size:12px}
+    .vdc-question-set .bulk-question-option[hidden],.vdc-question-set .bulk-question-empty[hidden]{display:none}
+    .vdc-question-set .bulk-question-option input[type=checkbox]{width:auto;min-height:auto;margin-top:2px}
+    .vdc-question-set .bulk-question-option .already-added{margin-left:auto;color:#6b7385;white-space:nowrap}
+    .vdc-question-set .bulk-question-empty{padding:12px;color:#6b7385;font-size:12px}
+    .vdc-question-set .bulk-question-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .vdc-question-set .bulk-question-actions .add-row-btn{margin-top:12px}
+    .vdc-question-set .bulk-question-actions button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+    .vdc-question-set .formset-empty{display:flex;gap:10px;align-items:center;padding:16px;border:1px dashed #d8dfeb;border-radius:10px;background:#fbfcfe;color:#6b7385;font-size:12.5px}
+    .vdc-question-set .formset-empty i{font-size:16px;opacity:.6}
+    .vdc-question-set .add-row-btn{display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:9px 14px;border:1px dashed #b9d2ff;border-radius:8px;background:#f5f9ff;color:#1d4ed8;font-size:12.5px;font-weight:650;cursor:pointer;transition:all .16s ease}
+    .vdc-question-set .add-row-btn:hover{background:#eaf1ff;border-color:#8fb8ff;transform:translateY(-1px)}
+    
+    @media(max-width:850px){.vdc-question-set .form-layout{grid-template-columns:1fr}.vdc-question-set .form-layout>aside{position:static}}
+    @media(max-width:576px){.vdc-question-set .form-section{padding:21px 17px}.vdc-question-set .form-actions{padding:16px 17px;flex-direction:column-reverse}.vdc-question-set .form-actions .news-btn{width:100%}}
+</style>
+
+<script>
+    (function () {
+        var totalForms = document.getElementById('id_{{ item_formset.prefix }}-TOTAL_FORMS');
+        var emptyTemplate = document.getElementById('empty-form-template');
+        var formsetList = document.getElementById('formset-list-container');
+        var addRowButton = document.getElementById('add-row-btn');
+        var categorySelect = document.getElementById('bulk-question-category');
+        var bulkOptions = document.getElementById('bulk-question-options');
+        var addSelectedButton = document.getElementById('add-selected-questions');
+        var bulkStatus = document.getElementById('bulk-question-status');
+        var emptyMessage = document.getElementById('bulk-question-empty');
+
+        if (!totalForms || !emptyTemplate || !formsetList) return;
+
+        // 1. FIX DEFAULT ROWS: Hide all but one empty row on load
+        function cleanInitialRows() {
+            var rows = formsetList.querySelectorAll('.formset-row');
+            var visibleRowCount = 0;
+            
+            rows.forEach(function(row) {
+                var questionSelect = row.querySelector('select[name$="-question"]');
+                var deleteInput = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+                var idInput = row.querySelector('input[name$="-id"]');
+                
+                // Check if it's a completely new, empty row
+                var isEmpty = !idInput || !idInput.value;
+                var isUnselected = !questionSelect || !questionSelect.value;
+
+                if (isEmpty && isUnselected && visibleRowCount > 0) {
+                    // Hide the extra rows and mark for deletion
+                    row.hidden = true;
+                    if (deleteInput) deleteInput.checked = true;
+                } else if (!row.hidden) {
+                    visibleRowCount++;
+                }
+            });
+        }
+
+        // Run the cleanup immediately on load
+        cleanInitialRows();
+        renumberRows();
+
+        function renumberRows() {
+            var count = 1;
+            formsetList.querySelectorAll('.formset-row:not([hidden])').forEach(function(row) {
+                var label = row.querySelector('.row-number');
+                if (label) label.textContent = count++;
+            });
+        }
+
+        function selectedQuestionIds() {
+            var selected = new Set();
+            formsetList.querySelectorAll('.formset-row:not([hidden])').forEach(function (row) {
+                var deleteInput = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+                if (deleteInput && deleteInput.checked) return;
+                var questionSelect = row.querySelector('select[name$="-question"]');
+                if (questionSelect && questionSelect.value) selected.add(questionSelect.value);
+            });
+            return selected;
+        }
+
+        function syncBulkOptions() {
+            if (!bulkOptions || !categorySelect || !addSelectedButton) return;
+            var categoryId = categorySelect.value;
+            var selected = selectedQuestionIds();
+            var visibleCount = 0;
+            var hasCheckedOption = false;
+
+            bulkOptions.querySelectorAll('.bulk-question-option').forEach(function (option) {
+                var checkbox = option.querySelector('input[type="checkbox"]');
+                var alreadyAdded = option.querySelector('.already-added');
+                var visible = categoryId && option.dataset.categoryId === categoryId;
+                var alreadySelected = selected.has(checkbox.value);
+                
+                option.hidden = !visible;
+                if (visible) visibleCount++;
+                
+                checkbox.disabled = alreadySelected;
+                if (alreadySelected) checkbox.checked = false;
+                
+                if (alreadyAdded) alreadyAdded.hidden = !alreadySelected;
+                if (visible && checkbox.checked && !checkbox.disabled) hasCheckedOption = true;
+            });
+
+            if (emptyMessage) {
+                emptyMessage.hidden = visibleCount > 0;
+                emptyMessage.textContent = categoryId
+                    ? 'No questions are available in this category.'
+                    : 'Choose a category to view its questions.';
+            }
+            addSelectedButton.disabled = !hasCheckedOption;
+        }
+
+        function appendQuestionRow(questionId) {
+            var index = parseInt(totalForms.value, 10);
+            if (isNaN(index)) return false;
+
+            var html = emptyTemplate.innerHTML.replace(/__prefix__/g, index);
+            var container = document.createElement('div');
+            container.innerHTML = html;
+            var row = container.firstElementChild;
+            if (!row) return false;
+
+            // Remove hidden attribute if it was cloned from a hidden template
+            row.hidden = false;
+
+            if (questionId) {
+                var questionSelect = row.querySelector('select[name$="-question"]');
+                if (questionSelect) questionSelect.value = questionId;
+            }
+
+            // Append inside the list
+            formsetList.appendChild(row);
+            totalForms.value = index + 1;
+            
+            renumberRows();
+            return true;
+        }
+
+        formsetList.addEventListener('click', function (event) {
+            var removeButton = event.target.closest('.remove-question-btn');
+            if (!removeButton) return;
+            var row = removeButton.closest('.formset-row');
+            var deleteInput = row && row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+            if (!row || !deleteInput) return;
+            
+            deleteInput.checked = true;
+            row.hidden = true;
+            
+            renumberRows();
+            syncBulkOptions();
+        });
+
+        formsetList.addEventListener('change', function (event) {
+            if (event.target.matches('select[name$="-question"]')) {
+                syncBulkOptions();
+            }
+        });
+
+        if (addRowButton) {
+            addRowButton.addEventListener('click', function () {
+                appendQuestionRow('');
+                syncBulkOptions();
+            });
+        }
+
+        if (categorySelect) {
+            categorySelect.addEventListener('change', function () {
+                if (bulkOptions) {
+                    bulkOptions.querySelectorAll('input[type="checkbox"]').forEach(function (checkbox) {
+                        checkbox.checked = false;
+                    });
+                }
+                syncBulkOptions();
+            });
+        }
+
+        if (bulkOptions && addSelectedButton) {
+            bulkOptions.addEventListener('change', function(e) {
+                if (e.target.matches('input[type="checkbox"]')) {
+                    // Enable button if at least one is checked
+                    var checked = bulkOptions.querySelectorAll('input[type="checkbox"]:checked:not(:disabled)').length > 0;
+                    addSelectedButton.disabled = !checked;
+                }
+            });
+
+            addSelectedButton.addEventListener('click', function () {
+                var selectedOptions = bulkOptions.querySelectorAll('.bulk-question-option:not([hidden]) input[type="checkbox"]:checked:not(:disabled)');
+                var addedCount = 0;
+                
+                selectedOptions.forEach(function (checkbox) {
+                    if (appendQuestionRow(checkbox.value)) addedCount++;
+                    checkbox.checked = false;
+                });
+                
+                if (bulkStatus) {
+                    bulkStatus.textContent = addedCount
+                        ? 'Added ' + addedCount + ' question' + (addedCount === 1 ? '.' : 's.')
+                        : 'No questions were added.';
+                    
+                    // Clear message after 3 seconds
+                    setTimeout(function() { bulkStatus.textContent = ''; }, 3000);
+                }
+                syncBulkOptions();
+            });
+        }
+
+        syncBulkOptions();
+    })();
+</script>
+{% endblock %}

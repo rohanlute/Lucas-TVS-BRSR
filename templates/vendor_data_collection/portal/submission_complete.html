@@ -1,0 +1,5 @@
+{% extends "vendor_data_collection/base.html" %}
+{% block title %}Submission confirmation | BRSR{% endblock %}
+{% block vdc_content %}
+<div class="panel" style="max-width:680px;margin:50px auto;text-align:center;padding:35px"><div style="font-size:42px;color:#16834a">✓</div><h1>Submission received</h1><p class="muted">Your vendor data has been submitted successfully.</p><div class="stat" style="margin:20px 0"><span class="muted">Confirmation ID</span><strong style="font-size:21px">{{ submission.confirmation_id }}</strong></div><p><b>Assignment:</b> {{ submission.assignment.title }}</p><p><b>Submitted at:</b> {{ submission.submitted_at|date:"d M Y H:i" }}</p><p><b>Questions answered:</b> {{ submission.answered_questions }} / {{ submission.total_questions }}</p><a class="btn btn-primary" href="{% url 'vendor_data_collection:portal-dashboard' %}">Back to portal</a></div>
+{% endblock %}

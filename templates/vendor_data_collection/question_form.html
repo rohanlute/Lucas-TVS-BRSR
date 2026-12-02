@@ -1,0 +1,88 @@
+{% extends "vendor_data_collection/base.html" %}
+{% block title %}{% if object %}Edit{% else %}Create{% endif %} Question | BRSR{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-question">
+  <div class="vdc-kicker">Question library</div>
+  <div class="page-head">
+    <div>
+      <h1>{% if object %}Edit question{% else %}Create question{% endif %}</h1>
+      <div class="muted">Define a reusable question for vendor data collection.</div>
+    </div>
+    <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:question-list' %}">
+      <i class="fas fa-arrow-left"></i> Question library
+    </a>
+  </div>
+
+  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="form-layout">
+      <div class="news-card">
+        <section class="form-section">
+          <div class="form-section-title">
+            <span class="step-number">01</span>
+            <div><h2>Question details</h2><p>Set the question code, category, response type, and question text.</p></div>
+          </div>
+          <div class="row g-3">
+            {% for field in form %}
+              <div class="{% if field.name == 'question_text' or field.name == 'help_text' or field.name == 'example' %}col-12{% elif field.field.widget.input_type == 'checkbox' %}col-12{% else %}col-md-6{% endif %} {% if field.errors %}has-error{% endif %}">
+                {% if field.field.widget.input_type == 'checkbox' %}
+                  <label class="check-panel" for="{{ field.id_for_label }}">
+                    <div>{{ field }}</div>
+                    <div><span class="field-label">{{ field.label }}</span>{% if field.help_text %}<div class="field-help">{{ field.help_text }}</div>{% endif %}</div>
+                  </label>
+                {% else %}
+                  <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required">*</span>{% endif %}</label>
+                  {{ field }}
+                  {% if field.help_text %}<div class="field-help">{{ field.help_text }}</div>{% endif %}
+                {% endif %}
+                {% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+        <div class="form-actions">
+          <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:question-list' %}">Cancel</a>
+          <button class="news-btn news-btn-primary" type="submit"><i class="far fa-save"></i> {% if object %}Save changes{% else %}Save question{% endif %}</button>
+        </div>
+      </div>
+
+      <aside class="d-flex flex-column gap-3">
+        <section class="news-card">
+          <div class="news-card-head"><h2><i class="fas fa-info-circle me-2 text-primary"></i>Question setup</h2></div>
+          <div class="news-card-body">
+            <div class="status-note"><i class="fas fa-layer-group"></i><div>Choose a clear code and the response type vendors should use.</div></div>
+            <div class="status-note" style="background:#f6f8fc;color:#4b5563"><i class="fas fa-snowflake"></i><div>Existing assignment snapshots remain unchanged when you edit a question.</div></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </form>
+</div>
+<style>
+.vdc-question .form-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
+.vdc-question .news-card{background:#fff;border:1px solid #e5eaf0;border-radius:16px;box-shadow:0 4px 16px rgba(23,43,77,.045);overflow:hidden}
+.vdc-question .form-section{padding:27px 30px;border-bottom:1px solid #edf0f4}
+.vdc-question .form-section-title{display:flex;gap:13px;margin-bottom:22px}
+.vdc-question .form-section-title h2{font-size:16px;font-weight:700;margin:0 0 5px}
+.vdc-question .form-section-title p{font-size:12.5px;color:#7d8999;margin:0}
+.vdc-question .step-number{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:#eef4ff;color:#1647b8;font-weight:750}
+.vdc-question .field-label{display:block;margin:0 0 8px;color:#344256;font-size:12.5px;font-weight:650}
+.vdc-question input:not([type=checkbox]),.vdc-question select,.vdc-question textarea{width:100%;min-height:43px;padding:10px 12px;border:1px solid #dce3eb;border-radius:8px;background:#fff;color:#344256;font-size:13px}
+.vdc-question textarea{min-height:100px}
+.vdc-question .field-help{margin-top:6px;color:#7d8999;font-size:11.5px}
+.vdc-question .field-errors{margin-top:5px;color:#b42318;font-size:12px}
+.vdc-question .check-panel{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #e5eaf0;border-radius:10px;background:#fbfcfe}
+.vdc-question .form-actions{display:flex;justify-content:flex-end;gap:9px;padding:18px 30px}
+.vdc-question .form-layout>aside{position:sticky;top:18px}
+.vdc-question .news-card-head{padding:17px 19px;border-bottom:1px solid #edf0f4}
+.vdc-question .news-card-head h2{font-size:14px;margin:0}
+.vdc-question .news-card-body{padding:18px 19px}
+.vdc-question .status-note{display:flex;gap:9px;padding:11px;border-radius:9px;background:#eef4ff;color:#1e3a8a;font-size:11.5px;line-height:1.55}
+.vdc-question .status-note+.status-note{margin-top:10px}
+@media(max-width:850px){.vdc-question .form-layout{grid-template-columns:1fr}.vdc-question .form-layout>aside{position:static}}
+@media(max-width:576px){.vdc-question .form-section{padding:21px 17px}.vdc-question .form-actions{padding:16px 17px;flex-direction:column-reverse}.vdc-question .form-actions .news-btn{width:100%}}
+</style>
+{% endblock %}

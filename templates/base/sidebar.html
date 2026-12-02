@@ -276,6 +276,23 @@
 
                 <li class="nxl-item nxl-hasmenu">
                     <a href="javascript:void(0);" class="nxl-link">
+                        <span class="nxl-micon"><i class="fas fa-truck"></i></span>
+                        <span class="nxl-mtext">Vendor Data Collection</span>
+                        <span class="nxl-arrow"><i class="fas fa-chevron-right"></i></span>
+                    </a>
+                    <ul class="nxl-submenu">
+                        <li class="nxl-item"><a class="nxl-link" href="{% url 'vendor_data_collection:dashboard' %}"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+                        <li class="nxl-item"><a class="nxl-link" href="{% url 'vendor_data_collection:vendor-list' %}"><i class="fas fa-building"></i> Vendors</a></li>
+                        <li class="nxl-item"><a class="nxl-link" href="{% url 'vendor_data_collection:category-list' %}"><i class="fas fa-folder"></i> Question Categories</a></li>
+                        <li class="nxl-item"><a class="nxl-link" href="{% url 'vendor_data_collection:question-list' %}"><i class="fas fa-question-circle"></i> Questions</a></li>
+                        <li class="nxl-item"><a class="nxl-link" href="{% url 'vendor_data_collection:question-set-list' %}"><i class="fas fa-list"></i> Question Sets</a></li>
+                        <li class="nxl-item"><a class="nxl-link" href="{% url 'vendor_data_collection:assignment-list' %}"><i class="fas fa-tasks"></i> Assignments</a></li>
+                        <li class="nxl-item"><a class="nxl-link" href="{% url 'vendor_data_collection:submitted-data-list' %}"><i class="fas fa-database"></i> Submitted Data</a></li>
+                    </ul>
+                </li>
+
+                <li class="nxl-item nxl-hasmenu">
+                    <a href="javascript:void(0);" class="nxl-link">
                         <span class="nxl-micon">
                             <i class="fas fa-th-large"></i>
                         </span>

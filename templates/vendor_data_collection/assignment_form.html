@@ -1,0 +1,770 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}Create Vendor Assignment | BRSR{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-assignment-form {
+    --vaf-primary: #2563eb;
+    --vaf-primary-dark: #1d4ed8;
+    --vaf-primary-soft: #eaf1ff;
+    --vaf-text: #1a2233;
+    --vaf-heading: #0f172a;
+    --vaf-muted: #6b7385;
+    --vaf-border: #e6e9f0;
+    --vaf-border-strong: #d8dfeb;
+    --vaf-surface: #ffffff;
+    --vaf-background: #f4f6fb;
+    --vaf-danger: #b42318;
+    --vaf-danger-bg: #fef2f2;
+
+    color: var(--vaf-text);
+    background: var(--vaf-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-assignment-form *, .vdc-assignment-form *::before, .vdc-assignment-form *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-assignment-form .vdc-kicker {
+    font-size: 11px;
+    color: var(--vaf-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-assignment-form .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-assignment-form .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vaf-heading);
+}
+.vdc-assignment-form .page-head .muted {
+    color: var(--vaf-muted);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+/* ---------- Full-width form title banner ---------- */
+.vdc-assignment-form .form-title-banner {
+    display: flex;
+    gap: 13px;
+    align-items: flex-start;
+    padding: 22px 30px;
+    border-bottom: 1px solid #edf0f4;
+    background: linear-gradient(180deg, #fbfcff 0%, #ffffff 100%);
+}
+.vdc-assignment-form .form-title-banner .step-number {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--vaf-primary-soft);
+    color: var(--vaf-primary-dark);
+    font-weight: 750;
+}
+.vdc-assignment-form .form-title-banner h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0 0 5px;
+    color: var(--vaf-heading);
+}
+.vdc-assignment-form .form-title-banner p {
+    font-size: 12.5px;
+    color: var(--vaf-muted);
+    margin: 0;
+}
+
+/* ---------- Layout ---------- */
+.vdc-assignment-form .form-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 22px;
+}
+.vdc-assignment-form .main-form-col {
+    flex: 1;
+    min-width: 0; /* Prevents flex blowout */
+}
+.vdc-assignment-form .sidebar-col {
+    flex: 0 0 310px;
+    position: sticky;
+    top: 18px;
+}
+
+/* ---------- Cards ---------- */
+.vdc-assignment-form .news-card {
+    background: var(--vaf-surface);
+    border: 1px solid var(--vaf-border);
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(23,43,77,.045);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.vdc-assignment-form .news-card-head {
+    padding: 17px 19px;
+    border-bottom: 1px solid #edf0f4;
+}
+.vdc-assignment-form .news-card-head h2 {
+    font-size: 14px;
+    margin: 0;
+    font-weight: 700;
+    color: #2c3a4d;
+}
+.vdc-assignment-form .news-card-body { padding: 18px 19px; }
+
+/* ---------- Form Sections ---------- */
+.vdc-assignment-form .form-section {
+    padding: 27px 30px;
+    border-bottom: 1px solid #edf0f4;
+}
+.vdc-assignment-form .form-section:last-of-type {
+    border-bottom: none;
+}
+.vdc-assignment-form .form-section-title {
+    display: flex;
+    gap: 13px;
+    margin-bottom: 22px;
+}
+.vdc-assignment-form .form-section-title h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0 0 5px;
+    color: var(--vaf-heading);
+}
+.vdc-assignment-form .form-section-title p {
+    font-size: 12.5px;
+    color: var(--vaf-muted);
+    margin: 0;
+}
+.vdc-assignment-form .step-number {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--vaf-primary-soft);
+    color: var(--vaf-primary-dark);
+    font-weight: 750;
+}
+
+/* ---------- Fields ---------- */
+.vdc-assignment-form .field-label {
+    display: block;
+    margin: 0 0 8px;
+    color: #344256;
+    font-size: 12.5px;
+    font-weight: 650;
+}
+.vdc-assignment-form input:not([type=checkbox]),
+.vdc-assignment-form select,
+.vdc-assignment-form textarea {
+    width: 100%;
+    min-height: 43px;
+    padding: 10px 12px;
+    border: 1px solid var(--vaf-border-strong);
+    border-radius: 8px;
+    background: #fff;
+    color: #344256;
+    font-size: 13px;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.vdc-assignment-form input:focus,
+.vdc-assignment-form select:focus,
+.vdc-assignment-form textarea:focus {
+    border-color: var(--vaf-primary) !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12) !important;
+}
+.vdc-assignment-form textarea { min-height: 100px; }
+.vdc-assignment-form .field-help { margin-top: 6px; color: var(--vaf-muted); font-size: 11.5px; }
+.vdc-assignment-form .field-errors { margin-top: 5px; color: var(--vaf-danger); font-size: 12px; }
+.vdc-assignment-form .check-panel {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px;
+    border: 1px solid var(--vaf-border);
+    border-radius: 10px;
+    background: #fbfcfe;
+}
+.vdc-assignment-form .check-panel input[type=checkbox] { margin-top: 3px; }
+
+/* ---------- Selection Grids ---------- */
+.vdc-assignment-form .location-assignment-section {
+    border: 1px solid var(--vaf-border-strong);
+    border-radius: 14px;
+    background: linear-gradient(180deg, #fff 0%, #fbfcfe 100%);
+    padding: 16px;
+}
+.vdc-assignment-form .assignment-toolbar,
+.vdc-assignment-form .contact-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    margin-bottom: 12px;
+    border: 1px solid #e3e8f0;
+    border-radius: 11px;
+    background: #eef2f7;
+}
+.vdc-assignment-form .assignment-panel,
+.vdc-assignment-form .contact-panel {
+    padding: 13px;
+    border: 1px solid #dde4ee;
+    border-radius: 12px;
+    background: #fff;
+}
+.vdc-assignment-form .assignment-group-title {
+    margin-bottom: 5px;
+    color: var(--vaf-heading);
+    font-size: 14px;
+    font-weight: 700;
+}
+.vdc-assignment-form .assignment-group-note {
+    margin-bottom: 12px;
+    color: var(--vaf-muted);
+    font-size: 11.5px;
+}
+.vdc-assignment-form .assignment-grid,
+.vdc-assignment-form .contact-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+}
+.vdc-assignment-form .assignment-node,
+.vdc-assignment-form .contact-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    padding: 11px 12px;
+    margin: 0;
+    border: 1px solid #dde4ee;
+    border-radius: 11px;
+    background: #fff;
+    cursor: pointer;
+    transition: all .16s ease;
+}
+.vdc-assignment-form .assignment-node:hover,
+.vdc-assignment-form .contact-option:hover {
+    border-color: #9db8f0;
+    background: #f8faff;
+}
+.vdc-assignment-form .assignment-node.is-selected,
+.vdc-assignment-form .contact-option.is-selected {
+    border-color: var(--vaf-primary);
+    background: var(--vaf-primary-soft);
+    box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .07);
+}
+.vdc-assignment-form .assignment-node input[type="checkbox"],
+.vdc-assignment-form .contact-option input[type="checkbox"] {
+    flex: 0 0 auto;
+    margin: 2px 0 0;
+    width: 17px;
+    height: 17px;
+    accent-color: var(--vaf-primary);
+}
+.vdc-assignment-form .assignment-node-label,
+.vdc-assignment-form .contact-option-details {
+    display: block;
+    min-width: 0;
+    color: #263445;
+    font-size: 12.5px;
+    font-weight: 650;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.vdc-assignment-form .contact-option-email,
+.vdc-assignment-form .contact-option-meta {
+    display: block;
+    margin-top: 3px;
+    color: #758195;
+    font-size: 11.5px;
+    font-weight: 400;
+}
+.vdc-assignment-form .contact-primary-badge {
+    display: inline-block;
+    margin-left: 5px;
+    padding: 2px 7px;
+    border-radius: 20px;
+    background: #eaf1ff;
+    color: #1d4ed8;
+    font-size: 10px;
+    font-weight: 700;
+    vertical-align: 1px;
+}
+.vdc-assignment-form .assignment-empty,
+.vdc-assignment-form .contact-empty {
+    grid-column: 1 / -1;
+    padding: 14px;
+    color: #8491a3;
+    font-size: 12px;
+    text-align: center;
+}
+
+/* Toolbar Buttons */
+.vdc-assignment-form .btn-outline-primary {
+    color: var(--vaf-primary);
+    border: 1px solid var(--vaf-primary);
+    background: transparent;
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.vdc-assignment-form .btn-outline-primary:hover {
+    background: var(--vaf-primary-soft);
+}
+.vdc-assignment-form .btn-outline-secondary {
+    color: #536174;
+    border: 1px solid var(--vaf-border-strong);
+    background: #fff;
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.vdc-assignment-form .btn-outline-secondary:hover {
+    background: #f7f9fb;
+    color: var(--vaf-heading);
+}
+
+/* ---------- Buttons / Actions ---------- */
+.vdc-assignment-form .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    padding: 18px 30px;
+    background: #fbfcfe;
+    border-top: 1px solid #edf0f4;
+}
+.vdc-assignment-form .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .18s ease;
+    white-space: nowrap;
+}
+.vdc-assignment-form .news-btn-outline {
+    border-color: var(--vaf-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-assignment-form .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vaf-heading);
+}
+.vdc-assignment-form .news-btn-primary {
+    border-color: var(--vaf-primary);
+    background: var(--vaf-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-assignment-form .news-btn-primary:hover {
+    border-color: var(--vaf-primary-dark);
+    background: var(--vaf-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+/* ---------- Sidebar Notes ---------- */
+.vdc-assignment-form .status-note {
+    display: flex;
+    gap: 9px;
+    padding: 11px;
+    border-radius: 9px;
+    background: var(--vaf-primary-soft);
+    color: #1e3a8a;
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+.vdc-assignment-form .status-note + .status-note { margin-top: 10px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) {
+    .vdc-assignment-form .form-layout { flex-direction: column; }
+    .vdc-assignment-form .sidebar-col { flex: 1; width: 100%; position: static; order: -1; }
+    .vdc-assignment-form .main-form-col { width: 100%; }
+}
+@media (max-width: 700px) {
+    .vdc-assignment-form .assignment-grid,
+    .vdc-assignment-form .contact-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 576px) {
+    .vdc-assignment-form { padding: 12px; }
+    .vdc-assignment-form .form-section { padding: 21px 17px; }
+    .vdc-assignment-form .form-title-banner { padding: 18px 17px; }
+    .vdc-assignment-form .form-actions { padding: 16px 17px; flex-direction: column-reverse; }
+    .vdc-assignment-form .form-actions .news-btn { width: 100%; }
+}
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-assignment-form">
+    <div class="vdc-kicker">Questionnaire tracking</div>
+
+    <!-- Page head -->
+    <div class="page-head">
+        <div>
+            <h1>Create vendor assignment</h1>
+            <div class="muted">Select a vendor, reporting period, question set, plants and participating contacts</div>
+        </div>
+        <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:assignment-list' %}">
+            <i class="fas fa-arrow-left"></i> Assignments
+        </a>
+    </div>
+
+    <form method="post" id="assignment-form" novalidate>
+        {% csrf_token %}
+        
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="form-layout">
+            <!-- Main Form Card (Full Width via Flex) -->
+            <div class="main-form-col">
+                <div class="news-card">
+
+                    <!-- Full-width title banner (moved to top) -->
+                    <div class="form-title-banner">
+                        <span class="step-number">01</span>
+                        <div>
+                            <h2>Assignment details</h2>
+                            <p>Choose the vendor, reporting period, and question set.</p>
+                        </div>
+                    </div>
+
+                    <!-- Section 1: Assignment Details fields -->
+                    <section class="form-section">
+                        <div class="row g-3">
+                            {% for field in form %}
+                                {% if field.name != 'plants' %}
+                                <div class="{% if field.name == 'title' or field.name == 'purpose' or field.name == 'question_set' %}col-12{% elif field.field.widget.input_type == 'checkbox' %}col-12{% else %}col-md-6{% endif %} {% if field.errors %}has-error{% endif %}">
+                                    {% if field.field.widget.input_type == 'checkbox' %}
+                                        <label class="check-panel" for="{{ field.id_for_label }}">
+                                            <div>{{ field }}</div>
+                                            <div>
+                                                <span class="field-label">{{ field.label }}</span>
+                                                {% if field.help_text %}<div class="field-help">{{ field.help_text }}</div>{% endif %}
+                                            </div>
+                                        </label>
+                                    {% else %}
+                                        <label class="field-label" for="{{ field.id_for_label }}">
+                                            {{ field.label }}{% if field.field.required %} <span class="required" style="color:var(--vaf-danger)">*</span>{% endif %}
+                                        </label>
+                                        {{ field }}
+                                        {% if field.help_text %}<div class="field-help">{{ field.help_text }}</div>{% endif %}
+                                    {% endif %}
+                                    {% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </section>
+
+                    <!-- Section 2: Plant mapping -->
+                    <section class="form-section">
+                        <div class="form-section-title">
+                            <span class="step-number">02</span>
+                            <div>
+                                <h2>Plant mapping</h2>
+                                <p>Select the plants this assignment applies to.</p>
+                            </div>
+                        </div>
+
+                        <div class="location-assignment-section">
+                            <div class="assignment-group-title">Select plants</div>
+                            <div class="assignment-group-note">Choose one or more plants for this assignment.</div>
+
+                            <div class="assignment-toolbar">
+                                <button type="button" class="btn btn-outline-primary btn-sm" data-select-all="plants">
+                                    <i class="fas fa-check-square me-1"></i>Select all
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-deselect-all="plants">
+                                    <i class="far fa-square me-1"></i>Deselect all
+                                </button>
+                                <span class="ms-auto align-self-center small text-muted"
+                                      id="plant-selection-count" aria-live="polite"></span>
+                            </div>
+
+                            <div class="assignment-panel">
+                                <div class="assignment-grid" id="plant-assignment-grid">
+                                    {% for choice in form.plants %}
+                                        <label class="assignment-node {% if choice.data.selected %}is-selected{% endif %}">
+                                            <input type="checkbox"
+                                                   name="{{ form.plants.html_name }}"
+                                                   value="{{ choice.data.value }}"
+                                                   id="{{ choice.id_for_label }}"
+                                                   {% if choice.data.selected %}checked{% endif %}>
+                                            <span class="assignment-node-label">{{ choice.choice_label }}</span>
+                                        </label>
+                                    {% empty %}
+                                        <div class="assignment-empty">No plants available.</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% if form.plants.errors %}
+                                <div class="field-errors">{{ form.plants.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </section>
+
+                    <!-- Section 3: Vendor Contacts -->
+                    <section class="form-section">
+                        <div class="form-section-title">
+                            <span class="step-number">03</span>
+                            <div>
+                                <h2>Vendor contacts</h2>
+                                <p>Select who should receive this assignment.</p>
+                            </div>
+                        </div>
+
+                        <div class="contact-panel">
+                            <div class="assignment-group-title">Contacts to invite</div>
+                            <div class="assignment-group-note">Choose the vendor contacts who should receive this assignment.</div>
+                            <div class="contact-toolbar">
+                                <button type="button" class="btn btn-outline-primary btn-sm" data-select-all="contacts">
+                                    <i class="fas fa-check-square me-1"></i>Select all
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-deselect-all="contacts">
+                                    <i class="far fa-square me-1"></i>Clear selection
+                                </button>
+                                <span class="ms-auto align-self-center small text-muted"
+                                      id="contact-selection-count" aria-live="polite"></span>
+                            </div>
+                            <div class="contact-grid" id="contact-selection-grid"
+                                 data-contacts-url="{% url 'vendor_data_collection:vendor-contact-options' %}">
+                                {% for contact in available_contacts %}
+                                    <label class="contact-option">
+                                        <input type="checkbox" name="contacts" value="{{ contact.pk }}"
+                                               {% if contact.pk in selected_contact_ids %}checked{% endif %}>
+                                        <span class="contact-option-details">
+                                            {{ contact.full_name }}
+                                            {% if contact.is_primary %}<span class="contact-primary-badge">Primary</span>{% endif %}
+                                            <span class="contact-option-email">{{ contact.email }}</span>
+                                            {% if contact.designation or contact.department %}
+                                                <span class="contact-option-meta">{{ contact.designation }}{% if contact.designation and contact.department %} · {% endif %}{{ contact.department }}</span>
+                                            {% endif %}
+                                        </span>
+                                    </label>
+                                {% empty %}
+                                    <div class="contact-empty">Select a vendor above to load its active contacts.</div>
+                                {% endfor %}
+                            </div>
+                            <div class="field-help" id="contact-load-status" role="status" aria-live="polite"></div>
+                            <div class="field-help">
+                                <i class="fas fa-info-circle me-1"></i>If no contact is selected, the primary active contact (or first active contact) is selected automatically.
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Actions -->
+                    <div class="form-actions">
+                        <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:assignment-list' %}">Cancel</a>
+                        <button class="news-btn news-btn-primary" type="submit">
+                            <i class="fas fa-check-circle"></i> Create assignment
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="sidebar-col">
+                <section class="news-card">
+                    <div class="news-card-head">
+                        <h2><i class="fas fa-info-circle me-2 text-primary"></i>Assignment setup</h2>
+                    </div>
+                    <div class="news-card-body">
+                        <div class="status-note">
+                            <i class="fas fa-camera"></i>
+                            <div>When you create this assignment, the questions in the selected set are <strong>snapshotted</strong> (locked in place) for this specific vendor. Later edits to the master question library won't affect this assignment.</div>
+                        </div>
+                        <div class="status-note" style="background:#f6f8fc;color:#4b5563">
+                            <i class="fas fa-envelope"></i>
+                            <div>Don't worry if you forget to select contacts; the system automatically assigns the vendor's primary contact.</div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+(function() {
+    const form = document.getElementById("assignment-form");
+    if (!form) return;
+
+    const vendor = form.querySelector("#id_vendor");
+    const contactGrid = form.querySelector("#contact-selection-grid");
+    const contactStatus = form.querySelector("#contact-load-status");
+
+    function bindSelectionGroup(groupName, gridId, countId) {
+        const grid = form.querySelector("#" + gridId);
+        const countEl = form.querySelector("#" + countId);
+        if (!grid) return function () {};
+
+        function syncCards() {
+            const checkboxes = Array.from(grid.querySelectorAll('input[type="checkbox"]'));
+            let selected = 0;
+            checkboxes.forEach(function (checkbox) {
+                const card = checkbox.closest(".assignment-node, .contact-option");
+                if (card) card.classList.toggle("is-selected", checkbox.checked);
+                if (checkbox.checked) selected++;
+            });
+            if (countEl) countEl.textContent = selected + " selected";
+        }
+
+        grid.addEventListener("change", function (event) {
+            if (event.target.matches('input[type="checkbox"]')) syncCards();
+        });
+
+        form.querySelectorAll('[data-select-all="' + groupName + '"]').forEach(function (button) {
+            button.addEventListener("click", function () {
+                grid.querySelectorAll('input[type="checkbox"]').forEach(function (checkbox) {
+                    checkbox.checked = true;
+                });
+                syncCards();
+            });
+        });
+
+        form.querySelectorAll('[data-deselect-all="' + groupName + '"]').forEach(function (button) {
+            button.addEventListener("click", function () {
+                grid.querySelectorAll('input[type="checkbox"]').forEach(function (checkbox) {
+                    checkbox.checked = false;
+                });
+                syncCards();
+            });
+        });
+
+        syncCards();
+        return syncCards;
+    }
+
+    const syncPlantCards = bindSelectionGroup("plants", "plant-assignment-grid", "plant-selection-count");
+    const syncContactCards = bindSelectionGroup("contacts", "contact-selection-grid", "contact-selection-count");
+
+    function showContactMessage(message) {
+        if (!contactGrid) return;
+        contactGrid.replaceChildren();
+        const emptyMessage = document.createElement("div");
+        emptyMessage.className = "contact-empty";
+        emptyMessage.textContent = message;
+        contactGrid.appendChild(emptyMessage);
+    }
+
+    function createContactOption(contact) {
+        const label = document.createElement("label");
+        label.className = "contact-option";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.name = "contacts";
+        checkbox.value = String(contact.id);
+        label.appendChild(checkbox);
+
+        const details = document.createElement("span");
+        details.className = "contact-option-details";
+        details.appendChild(document.createTextNode(contact.full_name || "Unnamed contact"));
+
+        if (contact.is_primary) {
+            const badge = document.createElement("span");
+            badge.className = "contact-primary-badge";
+            badge.textContent = "Primary";
+            details.appendChild(badge);
+        }
+
+        const email = document.createElement("span");
+        email.className = "contact-option-email";
+        email.textContent = contact.email || "";
+        details.appendChild(email);
+
+        const metadata = [contact.designation, contact.department].filter(Boolean).join(" · ");
+        if (metadata) {
+            const meta = document.createElement("span");
+            meta.className = "contact-option-meta";
+            meta.textContent = metadata;
+            details.appendChild(meta);
+        }
+
+        label.appendChild(details);
+        return label;
+    }
+
+    async function loadVendorContacts() {
+        if (!vendor || !contactGrid) return;
+        if (!vendor.value) {
+            showContactMessage("Select a vendor above to load its active contacts.");
+            if (contactStatus) contactStatus.textContent = "";
+            syncContactCards();
+            return;
+        }
+
+        if (contactStatus) contactStatus.textContent = "Loading contacts...";
+        const url = new URL(contactGrid.dataset.contactsUrl, window.location.origin);
+        url.searchParams.set("vendor", vendor.value);
+
+        try {
+            const response = await fetch(url.toString(), {
+                headers: { "X-Requested-With": "XMLHttpRequest" }
+            });
+            if (!response.ok) throw new Error("Contact request failed with status " + response.status);
+
+            const result = await response.json();
+            if (!result || !Array.isArray(result.contacts)) {
+                throw new Error("Contact response was not in the expected format");
+            }
+
+            contactGrid.replaceChildren();
+            if (result.contacts.length) {
+                result.contacts.forEach(function (contact) {
+                    contactGrid.appendChild(createContactOption(contact));
+                });
+            } else {
+                showContactMessage("No active contacts are available for this vendor.");
+            }
+            if (contactStatus) contactStatus.textContent = "";
+            syncContactCards();
+        } catch (error) {
+            console.error("Unable to load vendor contacts.", error);
+            showContactMessage("Unable to load contacts. Please try again.");
+            if (contactStatus) contactStatus.textContent = "";
+            syncContactCards();
+        }
+    }
+
+    if (vendor) vendor.addEventListener("change", loadVendorContacts);
+})();
+</script>
+{% endblock %}

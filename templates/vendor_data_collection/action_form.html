@@ -1,0 +1,497 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}{{ view.title|default:"Assignment action" }} | BRSR{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-assignment-form {
+    --vaf-primary: #2563eb;
+    --vaf-primary-dark: #1d4ed8;
+    --vaf-primary-soft: #eaf1ff;
+    --vaf-text: #1a2233;
+    --vaf-heading: #0f172a;
+    --vaf-muted: #6b7385;
+    --vaf-border: #e6e9f0;
+    --vaf-border-strong: #d8dfeb;
+    --vaf-surface: #ffffff;
+    --vaf-background: #f4f6fb;
+    --vaf-danger: #b42318;
+    --vaf-danger-bg: #fef2f2;
+    --vaf-warning: #b45309;
+    --vaf-warning-bg: #fef3c7;
+
+    color: var(--vaf-text);
+    background: var(--vaf-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-assignment-form *, .vdc-assignment-form *::before, .vdc-assignment-form *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-assignment-form .vdc-kicker {
+    font-size: 11px;
+    color: var(--vaf-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-assignment-form .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-assignment-form .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vaf-heading);
+}
+.vdc-assignment-form .page-head .muted {
+    color: var(--vaf-muted);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+/* ---------- Full-width form title banner ---------- */
+.vdc-assignment-form .form-title-banner {
+    display: flex;
+    gap: 13px;
+    align-items: flex-start;
+    padding: 22px 30px;
+    border-bottom: 1px solid #edf0f4;
+    background: linear-gradient(180deg, #fbfcff 0%, #ffffff 100%);
+}
+.vdc-assignment-form .form-title-banner .step-number {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--vaf-primary-soft);
+    color: var(--vaf-primary-dark);
+    font-weight: 750;
+}
+.vdc-assignment-form .form-title-banner h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0 0 5px;
+    color: var(--vaf-heading);
+}
+.vdc-assignment-form .form-title-banner p {
+    font-size: 12.5px;
+    color: var(--vaf-muted);
+    margin: 0;
+}
+
+/* ---------- Layout ---------- */
+.vdc-assignment-form .form-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 22px;
+}
+.vdc-assignment-form .main-form-col {
+    flex: 1;
+    min-width: 0;
+}
+.vdc-assignment-form .sidebar-col {
+    flex: 0 0 310px;
+    position: sticky;
+    top: 18px;
+}
+
+/* ---------- Cards ---------- */
+.vdc-assignment-form .news-card {
+    background: var(--vaf-surface);
+    border: 1px solid var(--vaf-border);
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(23,43,77,.045);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.vdc-assignment-form .news-card-head {
+    padding: 17px 19px;
+    border-bottom: 1px solid #edf0f4;
+}
+.vdc-assignment-form .news-card-head h2 {
+    font-size: 14px;
+    margin: 0;
+    font-weight: 700;
+    color: #2c3a4d;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.vdc-assignment-form .news-card-head h2 i { color: var(--vaf-primary); }
+.vdc-assignment-form .news-card-body { padding: 18px 19px; }
+
+/* ---------- Form Sections ---------- */
+.vdc-assignment-form .form-section {
+    padding: 27px 30px;
+    border-bottom: 1px solid #edf0f4;
+}
+.vdc-assignment-form .form-section:last-of-type {
+    border-bottom: none;
+}
+
+/* ---------- Fields ---------- */
+.vdc-assignment-form .field-label {
+    display: block;
+    margin: 0 0 8px;
+    color: #344256;
+    font-size: 12.5px;
+    font-weight: 650;
+}
+.vdc-assignment-form input:not([type=checkbox]),
+.vdc-assignment-form select,
+.vdc-assignment-form textarea {
+    width: 100%;
+    min-height: 43px;
+    padding: 10px 12px;
+    border: 1px solid var(--vaf-border-strong);
+    border-radius: 8px;
+    background: #fff;
+    color: #344256;
+    font-size: 13px;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.vdc-assignment-form input:focus,
+.vdc-assignment-form select:focus,
+.vdc-assignment-form textarea:focus {
+    border-color: var(--vaf-primary) !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12) !important;
+}
+.vdc-assignment-form textarea { min-height: 100px; }
+.vdc-assignment-form .field-help { margin-top: 6px; color: var(--vaf-muted); font-size: 11.5px; }
+.vdc-assignment-form .field-errors { margin-top: 5px; color: var(--vaf-danger); font-size: 12px; }
+.vdc-assignment-form .check-panel {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px;
+    border: 1px solid var(--vaf-border);
+    border-radius: 10px;
+    background: #fbfcfe;
+}
+.vdc-assignment-form .check-panel input[type=checkbox] { margin-top: 3px; }
+
+/* ---------- Form alert ---------- */
+.vdc-assignment-form .form-alert {
+    display: flex;
+    gap: 9px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border: 1px solid #f3d4d0;
+    border-radius: 10px;
+    background: var(--vaf-danger-bg);
+    color: var(--vaf-danger);
+    font-size: 12px;
+    font-weight: 600;
+}
+.vdc-assignment-form .form-alert i { margin-top: 2px; }
+.vdc-assignment-form .form-alert ul { margin: 0; padding-left: 16px; }
+
+/* ---------- Warning banner ---------- */
+.vdc-assignment-form .warning-banner {
+    display: flex;
+    gap: 11px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    border: 1px solid #f4e1c5;
+    border-radius: 11px;
+    background: var(--vaf-warning-bg);
+    color: var(--vaf-warning);
+    font-size: 12.5px;
+    line-height: 1.6;
+    font-weight: 500;
+}
+.vdc-assignment-form .warning-banner i {
+    font-size: 15px;
+    margin-top: 2px;
+    flex: 0 0 auto;
+}
+.vdc-assignment-form .warning-banner strong { font-weight: 700; }
+
+/* ---------- Danger banner ---------- */
+.vdc-assignment-form .danger-banner {
+    border-color: #f3d4d0;
+    background: var(--vaf-danger-bg);
+    color: var(--vaf-danger);
+}
+
+/* ---------- Assignment summary ---------- */
+.vdc-assignment-form .assignment-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 20px;
+    padding: 16px 18px;
+    border: 1px solid var(--vaf-border);
+    border-radius: 12px;
+    background: #fbfcfe;
+    margin-bottom: 20px;
+}
+.vdc-assignment-form .summary-item { min-width: 0; }
+.vdc-assignment-form .summary-item .dt {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vaf-muted);
+    margin-bottom: 4px;
+}
+.vdc-assignment-form .summary-item .dd {
+    margin: 0;
+    color: var(--vaf-heading);
+    font-size: 13px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Buttons / Actions ---------- */
+.vdc-assignment-form .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    padding: 18px 30px;
+    background: #fbfcfe;
+    border-top: 1px solid #edf0f4;
+}
+.vdc-assignment-form .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .18s ease;
+    white-space: nowrap;
+}
+.vdc-assignment-form .news-btn-outline {
+    border-color: var(--vaf-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-assignment-form .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vaf-heading);
+}
+.vdc-assignment-form .news-btn-primary {
+    border-color: var(--vaf-primary);
+    background: var(--vaf-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-assignment-form .news-btn-primary:hover {
+    border-color: var(--vaf-primary-dark);
+    background: var(--vaf-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+.vdc-assignment-form .news-btn-danger {
+    border-color: var(--vaf-danger);
+    background: var(--vaf-danger);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(180, 35, 24, .18);
+}
+.vdc-assignment-form .news-btn-danger:hover {
+    border-color: #9a1c13;
+    background: #9a1c13;
+    color: #fff;
+    transform: translateY(-1px);
+}
+.vdc-assignment-form .news-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Sidebar Notes ---------- */
+.vdc-assignment-form .status-note {
+    display: flex;
+    gap: 9px;
+    padding: 11px;
+    border-radius: 9px;
+    background: var(--vaf-primary-soft);
+    color: #1e3a8a;
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+.vdc-assignment-form .status-note i { margin-top: 2px; color: var(--vaf-primary-dark); }
+.vdc-assignment-form .status-note + .status-note { margin-top: 10px; }
+.vdc-assignment-form .status-note.muted {
+    background: #f6f8fc;
+    color: #4b5563;
+}
+.vdc-assignment-form .status-note.muted i { color: #6b7385; }
+.vdc-assignment-form .status-note.warning {
+    background: var(--vaf-warning-bg);
+    color: var(--vaf-warning);
+}
+.vdc-assignment-form .status-note.warning i { color: var(--vaf-warning); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) {
+    .vdc-assignment-form .form-layout { flex-direction: column; }
+    .vdc-assignment-form .sidebar-col { flex: 1; width: 100%; position: static; order: -1; }
+    .vdc-assignment-form .main-form-col { width: 100%; }
+}
+@media (max-width: 700px) {
+    .vdc-assignment-form .assignment-summary { grid-template-columns: 1fr; }
+}
+@media (max-width: 576px) {
+    .vdc-assignment-form { padding: 12px; }
+    .vdc-assignment-form .form-section { padding: 21px 17px; }
+    .vdc-assignment-form .form-title-banner { padding: 18px 17px; }
+    .vdc-assignment-form .form-actions { padding: 16px 17px; flex-direction: column-reverse; }
+    .vdc-assignment-form .form-actions .news-btn { width: 100%; }
+}
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-assignment-form">
+    <div class="vdc-kicker">Assignment actions</div>
+
+    <!-- Page head -->
+    <div class="page-head">
+        <div>
+            <h1>{{ view.title|default:"Assignment action" }}</h1>
+            <div class="muted">
+                Assignment {{ view.assignment.assignment_code }} · {{ view.assignment.vendor.vendor_name }}
+            </div>
+        </div>
+        <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:assignment-detail' view.assignment.pk %}">
+            <i class="fas fa-arrow-left"></i> Back to assignment
+        </a>
+    </div>
+
+    <form method="post" id="assignment-action-form" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="form-alert" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <div>{{ form.non_field_errors }}</div>
+            </div>
+        {% endif %}
+
+        <div class="form-layout">
+            <!-- Main Form Card -->
+            <div class="main-form-col">
+                <div class="news-card">
+
+                    <!-- Full-width title banner -->
+                    <div class="form-title-banner">
+                        <span class="step-number"><i class="fas fa-bolt"></i></span>
+                        <div>
+                            <h2>{{ view.title|default:"Assignment action" }}</h2>
+                            <p>Review the details below and confirm to proceed.</p>
+                        </div>
+                    </div>
+
+                    <section class="form-section">
+
+                        <!-- Warning banner -->
+                        <div class="warning-banner danger-banner" role="alert">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <div>
+                                <strong>Please review carefully.</strong>
+                                This action may affect the assignment and its participants. Confirm only if you're sure.
+                            </div>
+                        </div>
+
+                        <!-- Assignment summary -->
+                        <div class="assignment-summary">
+                            <div class="summary-item">
+                                <span class="dt">Assignment</span>
+                                <p class="dd">{{ view.assignment.assignment_code }}</p>
+                            </div>
+                            <div class="summary-item">
+                                <span class="dt">Vendor</span>
+                                <p class="dd">{{ view.assignment.vendor.vendor_name }}</p>
+                            </div>
+                            <div class="summary-item">
+                                <span class="dt">Status</span>
+                                <p class="dd">{{ view.assignment.get_status_display }}</p>
+                            </div>
+                            <div class="summary-item">
+                                <span class="dt">Due date</span>
+                                <p class="dd">{{ view.assignment.due_at|date:"d M Y, H:i"|default:"—" }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Form fields -->
+                        {% for field in form %}
+                            <div class="field-row" style="margin-bottom:18px;">
+                                {% if field.field.widget.input_type == 'checkbox' %}
+                                    <label class="check-panel" for="{{ field.id_for_label }}">
+                                        <div>{{ field }}</div>
+                                        <div>
+                                            <span class="field-label">{{ field.label }}</span>
+                                            {% if field.help_text %}<div class="field-help">{{ field.help_text }}</div>{% endif %}
+                                        </div>
+                                    </label>
+                                {% else %}
+                                    <label class="field-label" for="{{ field.id_for_label }}">
+                                        {{ field.label }}{% if field.field.required %} <span class="required" style="color:var(--vaf-danger)">*</span>{% endif %}
+                                    </label>
+                                    {{ field }}
+                                    {% if field.help_text %}<div class="field-help">{{ field.help_text }}</div>{% endif %}
+                                {% endif %}
+                                {% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}
+                            </div>
+                        {% endfor %}
+
+                    </section>
+
+                    <!-- Actions -->
+                    <div class="form-actions">
+                        <a class="news-btn news-btn-outline"
+                           href="{% url 'vendor_data_collection:assignment-detail' view.assignment.pk %}">
+                            Cancel
+                        </a>
+                        <button class="news-btn news-btn-primary" type="submit">
+                            <i class="fas fa-check-circle"></i> {{ view.submit_label|default:"Confirm action" }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="sidebar-col">
+                <section class="news-card">
+                    <div class="news-card-head">
+                        <h2><i class="fas fa-info-circle"></i>What happens next</h2>
+                    </div>
+                    <div class="news-card-body">
+                        <div class="status-note warning">
+                            <i class="fas fa-clock"></i>
+                            <div>This change takes effect immediately and is logged in the assignment history.</div>
+                        </div>
+                        <div class="status-note muted">
+                            <i class="fas fa-envelope"></i>
+                            <div>Participating contacts may be notified about this change depending on your notification settings.</div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

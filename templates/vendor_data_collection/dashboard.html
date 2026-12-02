@@ -1,0 +1,18 @@
+{% extends "vendor_data_collection/base.html" %}
+{% block title %}Vendor Data Collection | BRSR{% endblock %}
+{% block vdc_content %}
+<div class="vdc-kicker">BRSR · Supply chain</div>
+<div class="overview-strip"><span>Reporting workspace</span><span><b>{{ active_vendors }}</b> active vendors</span><span><b>{{ pending_assignments }}</b> assignments awaiting response</span><span><b>{{ overdue_assignments }}</b> overdue</span></div>
+<div class="page-head"><div><h1>Vendor Data Collection</h1><div class="muted">BRSR supplier data collection overview</div></div><div class="actions"><a class="btn" href="{% url 'vendor_data_collection:vendor-list' %}">Vendor directory</a><a class="btn btn-primary" href="{% url 'vendor_data_collection:assignment-create' %}">＋ Create assignment</a></div></div>
+<div class="stats">
+<div class="stat"><span class="muted">Total vendors</span><strong>{{ total_vendors }}</strong><a href="{% url 'vendor_data_collection:vendor-list' %}">View vendors →</a></div>
+<div class="stat"><span class="muted">Active vendors</span><strong>{{ active_vendors }}</strong></div>
+<div class="stat"><span class="muted">Total assignments</span><strong>{{ total_assignments }}</strong><a href="{% url 'vendor_data_collection:assignment-list' %}">View assignments →</a></div>
+<div class="stat"><span class="muted">Pending assignments</span><strong>{{ pending_assignments }}</strong></div>
+<div class="stat"><span class="muted">Submitted</span><strong>{{ submitted_assignments }}</strong><a href="{% url 'vendor_data_collection:submitted-data-list' %}">View submissions →</a></div>
+<div class="stat"><span class="muted">Overdue</span><strong>{{ overdue_assignments }}</strong></div>
+</div>
+<div class="two-col"><section class="panel"><h2 class="section-title">Recent assignments</h2><div class="table-wrap"><table><thead><tr><th>Assignment</th><th>Vendor</th><th>Due date</th><th>Status</th></tr></thead><tbody>{% for item in recent_assignments %}<tr><td><a href="{% url 'vendor_data_collection:assignment-detail' item.pk %}">{{ item.assignment_code }}</a><br><span class="muted small">{{ item.title }}</span></td><td>{{ item.vendor.vendor_name }}</td><td>{{ item.due_at|date:"d M Y, H:i" }}</td><td><span class="badge">{{ item.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="4" class="empty">No assignments created yet.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><h2 class="section-title">Recent submissions</h2>{% for item in recent_submissions %}<div style="padding:10px 0;border-bottom:1px solid #edf0f5"><strong>{{ item.assignment.vendor.vendor_name }}</strong><div class="muted small">{{ item.confirmation_id }} · {{ item.submitted_at|date:"d M Y H:i" }}</div><a href="{% url 'vendor_data_collection:submitted-assignment-detail' item.assignment.pk %}">Open submission →</a></div>{% empty %}<div class="empty">No submissions received yet.</div>{% endfor %}</section></div>
+<div class="panel"><h2 class="section-title">Configuration</h2><div class="actions"><a class="btn" href="{% url 'vendor_data_collection:category-list' %}">Question categories</a><a class="btn" href="{% url 'vendor_data_collection:question-list' %}">Question library</a><a class="btn" href="{% url 'vendor_data_collection:question-set-list' %}">Question sets</a><a class="btn" href="{% url 'vendor_data_collection:submitted-data-list' %}">Submitted vendors data</a></div></div>
+{% endblock %}

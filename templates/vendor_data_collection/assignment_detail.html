@@ -1,0 +1,1397 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}{{ assignment.assignment_code }} | BRSR{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-detail {
+    --vd-primary: #2563eb;
+    --vd-primary-dark: #1d4ed8;
+    --vd-primary-soft: #eaf1ff;
+    --vd-text: #1a2233;
+    --vd-heading: #0f172a;
+    --vd-muted: #6b7385;
+    --vd-border: #e6e9f0;
+    --vd-border-strong: #d8dfeb;
+    --vd-surface: #ffffff;
+    --vd-background: #f4f6fb;
+    --vd-danger: #b42318;
+    --vd-danger-bg: #fef2f2;
+    --vd-success: #15803d;
+    --vd-success-bg: #e3f6ea;
+    --vd-warning: #b45309;
+    --vd-warning-bg: #fef3c7;
+
+    color: var(--vd-text);
+    background: var(--vd-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-detail *, .vdc-detail *::before, .vdc-detail *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-detail .vdc-kicker {
+    font-size: 11px;
+    color: var(--vd-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-detail .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-detail .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vd-heading);
+    line-height: 1.25;
+}
+.vdc-detail .page-head .muted {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: var(--vd-muted);
+    font-size: 13px;
+    margin-top: 6px;
+}
+.vdc-detail .page-head .muted .sep { color: #c3cad6; }
+.vdc-detail .page-head .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 2px;
+}
+
+/* ---------- Cards ---------- */
+.vdc-detail .news-card {
+    background: var(--vd-surface);
+    border: 1px solid var(--vd-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.vdc-detail .news-card-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid #edf0f4;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.vdc-detail .news-card-head h2 {
+    margin: 0;
+    color: #2c3a4d;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.vdc-detail .news-card-head h2 i { color: var(--vd-primary); }
+.vdc-detail .news-card-body { padding: 20px; }
+.vdc-detail .news-card-body.flush { padding: 0; }
+
+/* ---------- Buttons ---------- */
+.vdc-detail .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .18s ease;
+    white-space: nowrap;
+}
+.vdc-detail .news-btn-outline {
+    border-color: var(--vd-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-detail .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vd-heading);
+}
+.vdc-detail .news-btn-primary {
+    border-color: var(--vd-primary);
+    background: var(--vd-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-detail .news-btn-primary:hover {
+    border-color: var(--vd-primary-dark);
+    background: var(--vd-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+.vdc-detail .news-btn-danger {
+    border-color: var(--vd-danger);
+    background: var(--vd-danger);
+    color: #fff;
+}
+.vdc-detail .news-btn-danger:hover {
+    background: #9a1c13;
+    border-color: #9a1c13;
+    color: #fff;
+}
+.vdc-detail .news-btn-sm {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+}
+.vdc-detail .news-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Stats strip ---------- */
+.vdc-detail .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.vdc-detail .stat-cell {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--vd-surface);
+    border: 1px solid var(--vd-border);
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+}
+.vdc-detail .stat-cell .stat-icon {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary);
+    font-size: 15px;
+}
+.vdc-detail .stat-cell .stat-body { min-width: 0; }
+.vdc-detail .stat-cell .stat-label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vd-muted);
+    margin-bottom: 3px;
+}
+.vdc-detail .stat-cell .stat-value {
+    display: block;
+    font-size: 19px;
+    font-weight: 750;
+    color: var(--vd-heading);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.vdc-detail .stat-cell .stat-value.sm { font-size: 15px; }
+
+/* ---------- Two-column layout ---------- */
+.vdc-detail .detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    margin-bottom: 20px;
+}
+.vdc-detail .detail-layout > aside { position: sticky; top: 18px; }
+
+/* ---------- Definition list ---------- */
+.vdc-detail .dl-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 28px;
+}
+.vdc-detail .dl-item { min-width: 0; }
+.vdc-detail .dl-item .dt {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vd-muted);
+    margin-bottom: 6px;
+}
+.vdc-detail .dl-item .dd {
+    margin: 0;
+    color: var(--vd-text);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.vdc-detail .dl-item .dd.empty { color: var(--vd-muted); font-weight: 400; }
+
+/* ---------- Notes ---------- */
+.vdc-detail .notes-block {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #edf0f4;
+}
+.vdc-detail .notes-block .dt {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vd-muted);
+    margin-bottom: 8px;
+}
+.vdc-detail .notes-block .dd {
+    margin: 0;
+    white-space: pre-wrap;
+    color: var(--vd-text);
+    font-size: 13px;
+    line-height: 1.65;
+}
+.vdc-detail .contact-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f1f4f8;
+}
+.vdc-detail .contact-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.vdc-detail .contact-avatar {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary-dark);
+    font-size: 11.5px;
+    font-weight: 700;
+}
+.vdc-detail .contact-info { min-width: 0; flex: 1; }
+.vdc-detail .contact-info .contact-name {
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--vd-heading);
+    line-height: 1.4;
+}
+.vdc-detail .contact-info .contact-email {
+    font-size: 11.5px;
+    color: var(--vd-muted);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Badges ---------- */
+.vdc-detail .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    margin: 2px 3px 2px 0;
+}
+.vdc-detail .badge-success { background: var(--vd-success-bg); color: var(--vd-success); }
+.vdc-detail .badge-danger { background: var(--vd-danger-bg); color: var(--vd-danger); }
+.vdc-detail .badge-warning { background: var(--vd-warning-bg); color: var(--vd-warning); }
+.vdc-detail .badge-muted { background: #f1f3f7; color: var(--vd-muted); }
+.vdc-detail .badge-lg { font-size: 11px; padding: 4px 11px; }
+
+/* ---------- Action stack (sidebar) ---------- */
+.vdc-detail .action-stack { display: flex; flex-direction: column; gap: 9px; }
+.vdc-detail .action-stack .news-btn { width: 100%; justify-content: flex-start; }
+.vdc-detail .action-stack .divider {
+    height: 1px;
+    background: #edf0f4;
+    margin: 4px 0;
+}
+
+/* ---------- Question cards ---------- */
+.vdc-detail .question-list { display: flex; flex-direction: column; gap: 10px; }
+.vdc-detail .question-card {
+    padding: 16px 18px;
+    border: 1px solid var(--vd-border);
+    border-radius: 12px;
+    background: #fbfcfe;
+    transition: border-color .16s ease, box-shadow .16s ease;
+}
+.vdc-detail .question-card:hover {
+    border-color: var(--vd-border-strong);
+    box-shadow: 0 2px 8px rgba(31, 48, 71, 0.04);
+}
+.vdc-detail .question-card .question-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--vd-muted);
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+.vdc-detail .question-card .question-meta .q-code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    background: #eef2f8;
+    color: #475569;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.vdc-detail .question-card .question-text {
+    display: block;
+    color: var(--vd-heading);
+    font-size: 13.5px;
+    font-weight: 650;
+    line-height: 1.55;
+    margin-bottom: 10px;
+}
+.vdc-detail .question-card .question-text .required {
+    color: var(--vd-danger);
+    margin-left: 3px;
+    font-weight: 700;
+}
+.vdc-detail .question-card .answer {
+    margin: 0 0 10px;
+    padding: 11px 13px;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #e9eef5;
+    color: var(--vd-text);
+    font-size: 12.5px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+.vdc-detail .question-card .answer.empty {
+    color: var(--vd-muted);
+    font-style: italic;
+    background: #fafbfc;
+}
+.vdc-detail .question-card .question-links {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed #e3e9f2;
+}
+.vdc-detail .question-card .question-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--vd-primary);
+    text-decoration: none;
+    font-weight: 600;
+    width: fit-content;
+}
+.vdc-detail .question-card .question-links a:hover { text-decoration: underline; }
+
+/* ---------- Empty state ---------- */
+.vdc-detail .empty-state {
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--vd-muted);
+    font-size: 13px;
+}
+.vdc-detail .empty-state i {
+    display: block;
+    font-size: 28px;
+    color: #c3cad6;
+    margin-bottom: 10px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 991.98px) {
+    .vdc-detail .detail-layout { grid-template-columns: 1fr; }
+    .vdc-detail .detail-layout > aside { position: static; }
+    .vdc-detail .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+    .vdc-detail .dl-grid { grid-template-columns: 1fr; gap: 16px; }
+}
+@media (max-width: 576px) {
+    .vdc-detail { padding: 12px; }
+    .vdc-detail .news-card-body { padding: 16px; }
+    .vdc-detail .news-card-head { padding: 14px 16px; }
+    .vdc-detail .page-head .actions { width: 100%; }
+    .vdc-detail .page-head .actions .news-btn { flex: 1 1 auto; }
+    .vdc-detail .stat-strip { grid-template-columns: 1fr; }
+    .vdc-detail .stat-cell { padding: 14px 16px; }
+}
+
+
+/* =========================================================
+   Refined assignment detail UI
+   Keeps the existing Django structure and functionality.
+   ========================================================= */
+.vdc-detail {
+    --vd-primary: #176b57;
+    --vd-primary-dark: #105343;
+    --vd-primary-soft: #e8f4f0;
+    --vd-text: #263445;
+    --vd-heading: #142b27;
+    --vd-muted: #718078;
+    --vd-border: #e3ebe7;
+    --vd-border-strong: #cbdad3;
+    --vd-background: #f5f8f6;
+    --vd-success: #18794e;
+    --vd-success-bg: #e8f5ed;
+    --vd-warning: #a85b12;
+    --vd-warning-bg: #fff4e5;
+    --vd-danger: #b42318;
+    --vd-danger-bg: #fff0ee;
+    padding: 28px clamp(14px, 2.2vw, 34px) 42px;
+    background:
+        radial-gradient(ellipse at 8% 0%, rgba(23,107,87,.055), transparent 34%),
+        var(--vd-background);
+    color: var(--vd-text);
+}
+
+/* Header */
+.vdc-detail .vdc-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    color: var(--vd-primary);
+    font-size: 10px;
+    letter-spacing: .14em;
+}
+.vdc-detail .vdc-kicker::before {
+    content: "";
+    width: 20px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+}
+.vdc-detail .page-head {
+    align-items: center;
+    flex-wrap: nowrap;
+    margin: 0 0 24px;
+    padding: 0 0 22px;
+    border-bottom: 1px solid var(--vd-border);
+}
+.vdc-detail .page-head > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.vdc-detail .page-head h1 {
+    font-size: clamp(22px, 2vw, 29px);
+    font-weight: 750;
+    letter-spacing: -.8px;
+    color: var(--vd-heading);
+    overflow-wrap: anywhere;
+}
+.vdc-detail .page-head .muted {
+    margin-top: 10px;
+    gap: 8px 12px;
+    font-size: 12px;
+}
+.vdc-detail .page-head .muted > span:not(.sep) {
+    display: inline-flex;
+    align-items: center;
+}
+.vdc-detail .page-head .muted i {
+    color: #91a39a;
+}
+.vdc-detail .page-head .muted .badge {
+    margin: 0;
+}
+.vdc-detail .page-head .actions {
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+/* Consistent surfaces */
+.vdc-detail .news-card,
+.vdc-detail .stat-cell {
+    border: 1px solid var(--vd-border);
+    border-radius: 15px;
+    box-shadow: 0 5px 18px rgba(28, 57, 45, .045);
+    transition: box-shadow .2s ease, transform .2s ease;
+}
+.vdc-detail .news-card {
+    margin-bottom: 18px;
+}
+.vdc-detail .news-card:hover,
+.vdc-detail .stat-cell:hover {
+    box-shadow: 0 9px 24px rgba(28, 57, 45, .075);
+}
+.vdc-detail .news-card-head {
+    min-height: 57px;
+    padding: 15px 20px;
+    background: linear-gradient(180deg, #fff, #fcfefd);
+    border-bottom: 1px solid #edf2ef;
+}
+.vdc-detail .news-card-head h2 {
+    color: var(--vd-heading);
+    font-size: 13px;
+    letter-spacing: -.1px;
+}
+.vdc-detail .news-card-head h2 i {
+    display: inline-grid;
+    place-items: center;
+    width: 29px;
+    height: 29px;
+    border-radius: 9px;
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary);
+    font-size: 12px;
+}
+.vdc-detail .news-card-body {
+    padding: 22px;
+}
+
+/* Buttons */
+.vdc-detail .news-btn {
+    min-height: 39px;
+    padding: 9px 14px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 650;
+    transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.vdc-detail .news-btn-outline {
+    border-color: #d9e4de;
+    background: #fff;
+    color: #40564c;
+}
+.vdc-detail .news-btn-outline:hover {
+    border-color: #a9c8ba;
+    background: #f3f8f5;
+    color: var(--vd-primary-dark);
+    transform: translateY(-1px);
+}
+.vdc-detail .news-btn-primary {
+    background: var(--vd-primary);
+    border-color: var(--vd-primary);
+    box-shadow: 0 4px 10px rgba(23,107,87,.16);
+}
+.vdc-detail .news-btn-primary:hover {
+    background: var(--vd-primary-dark);
+    border-color: var(--vd-primary-dark);
+    box-shadow: 0 6px 14px rgba(23,107,87,.2);
+}
+.vdc-detail .news-btn-danger {
+    border-color: #f1cbc6;
+    background: #fff7f6;
+    color: var(--vd-danger);
+}
+.vdc-detail .news-btn-danger:hover {
+    border-color: var(--vd-danger);
+    background: var(--vd-danger);
+    color: #fff;
+}
+
+/* Summary metrics */
+.vdc-detail .stat-strip {
+    gap: 14px;
+    margin-bottom: 22px;
+}
+.vdc-detail .stat-cell {
+    position: relative;
+    min-width: 0;
+    padding: 17px 18px;
+    gap: 13px;
+    overflow: hidden;
+}
+.vdc-detail .stat-cell::after {
+    content: "";
+    position: absolute;
+    right: -20px;
+    bottom: -30px;
+    width: 82px;
+    height: 82px;
+    border-radius: 50%;
+    background: rgba(23,107,87,.035);
+}
+.vdc-detail .stat-cell .stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary);
+    font-size: 15px;
+}
+.vdc-detail .stat-cell .stat-label {
+    font-size: 9.5px;
+    letter-spacing: .09em;
+    color: #829087;
+}
+.vdc-detail .stat-cell .stat-value {
+    color: var(--vd-heading);
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -.35px;
+}
+.vdc-detail .stat-cell .stat-value.sm {
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+/* Main content layout */
+.vdc-detail .detail-layout {
+    grid-template-columns: minmax(0, 1.7fr) minmax(260px, .82fr);
+    gap: 18px;
+    margin-bottom: 20px;
+}
+.vdc-detail .detail-layout > aside {
+    top: 16px;
+}
+.vdc-detail .dl-grid {
+    gap: 23px 30px;
+}
+.vdc-detail .dl-item {
+    padding: 0 0 14px;
+    border-bottom: 1px solid #f0f4f1;
+}
+.vdc-detail .dl-item .dt,
+.vdc-detail .notes-block .dt {
+    font-size: 9.5px;
+    letter-spacing: .1em;
+    color: #87958d;
+}
+.vdc-detail .dl-item .dd {
+    color: #2b3d34;
+    font-size: 13px;
+    font-weight: 600;
+}
+.vdc-detail .dl-item .dd.empty,
+.vdc-detail .notes-block .dd.empty {
+    color: #9aa69f;
+    font-weight: 400;
+}
+.vdc-detail .notes-block {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid #edf2ef;
+}
+.vdc-detail .notes-block .dd {
+    color: #46574e;
+    font-size: 12.5px;
+    line-height: 1.75;
+}
+
+/* Contact list */
+.vdc-detail .contact-row {
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom-color: #eef3f0;
+}
+.vdc-detail .contact-avatar {
+    width: 37px;
+    height: 37px;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #dcebe3;
+    background: linear-gradient(145deg, #e7f4ee, #d7ebe1);
+    color: var(--vd-primary-dark);
+}
+.vdc-detail .contact-info .contact-name {
+    color: var(--vd-heading);
+    font-size: 12.5px;
+}
+.vdc-detail .contact-info .contact-email {
+    margin-top: 2px;
+    font-size: 11px;
+}
+
+/* Badges */
+.vdc-detail .badge {
+    padding: 4px 9px;
+    border: 1px solid #dcece4;
+    background: #eef7f2;
+    color: #216b50;
+    font-size: 10px;
+    font-weight: 700;
+}
+.vdc-detail .badge-success {
+    border-color: #d4eadb;
+    background: #eaf6ee;
+    color: #18794e;
+}
+.vdc-detail .badge-danger {
+    border-color: #f3d4d0;
+    background: #fff0ee;
+    color: #b42318;
+}
+.vdc-detail .badge-warning {
+    border-color: #f4e1c5;
+    background: #fff5e8;
+    color: #a85b12;
+}
+.vdc-detail .badge-muted {
+    border-color: #e7ece9;
+    background: #f3f6f4;
+    color: #66756c;
+}
+
+/* Action panel */
+.vdc-detail .action-stack {
+    gap: 10px;
+}
+.vdc-detail .action-stack .news-btn {
+    min-height: 43px;
+    padding: 10px 13px;
+    justify-content: flex-start;
+    font-size: 12px;
+}
+.vdc-detail .action-stack .news-btn i {
+    width: 18px;
+    text-align: center;
+    color: var(--vd-primary);
+}
+.vdc-detail .action-stack .news-btn-danger i {
+    color: inherit;
+}
+.vdc-detail .action-stack .divider {
+    margin: 5px 0;
+    background: #edf2ef;
+}
+
+/* Question and response cards */
+.vdc-detail .question-list {
+    gap: 12px;
+}
+.vdc-detail .question-card {
+    position: relative;
+    padding: 18px 19px;
+    border: 1px solid #e5ece8;
+    border-radius: 12px;
+    background: #fff;
+}
+.vdc-detail .question-card:hover {
+    border-color: #bdd6ca;
+    box-shadow: 0 5px 15px rgba(28,57,45,.055);
+}
+.vdc-detail .question-card .question-meta {
+    gap: 7px;
+    margin-bottom: 10px;
+    color: #819087;
+    font-size: 10.5px;
+}
+.vdc-detail .question-card .question-meta .q-code {
+    border: 1px solid #e1e9e4;
+    background: #f3f7f4;
+    color: #456256;
+    font-size: 10px;
+}
+.vdc-detail .question-card .question-text {
+    margin-bottom: 12px;
+    color: #20372e;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.65;
+}
+.vdc-detail .question-card .answer {
+    margin-bottom: 0;
+    padding: 13px 14px;
+    border: 1px solid #eaf0ec;
+    border-radius: 9px;
+    background: #f8faf9;
+    color: #3e5147;
+    font-size: 12px;
+    line-height: 1.7;
+}
+.vdc-detail .question-card .answer.empty {
+    border-style: dashed;
+    background: #fbfcfb;
+    color: #89968e;
+}
+.vdc-detail .question-card .question-links {
+    gap: 9px 16px;
+    padding-top: 12px;
+    margin-top: 12px;
+    border-top: 1px solid #edf2ef;
+}
+.vdc-detail .question-card .question-links a {
+    color: var(--vd-primary);
+    font-size: 11.5px;
+}
+.vdc-detail .question-card .question-links a:hover {
+    color: var(--vd-primary-dark);
+}
+
+/* Empty state */
+.vdc-detail .empty-state {
+    padding: 48px 20px;
+    border: 1px dashed #dce7e0;
+    border-radius: 12px;
+    background: #fbfdfb;
+    color: #829087;
+}
+.vdc-detail .empty-state i {
+    color: #b6c8bd;
+    font-size: 30px;
+}
+
+/* Responsive refinements */
+@media (max-width: 991.98px) {
+    .vdc-detail .detail-layout {
+        grid-template-columns: 1fr;
+    }
+    .vdc-detail .detail-layout > aside {
+        position: static;
+    }
+}
+@media (max-width: 767.98px) {
+    .vdc-detail {
+        padding: 18px 14px 30px;
+    }
+    .vdc-detail .page-head {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .vdc-detail .page-head .actions {
+        width: 100%;
+    }
+    .vdc-detail .page-head .actions .news-btn {
+        flex: 1;
+    }
+    .vdc-detail .stat-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .vdc-detail .stat-cell {
+        padding: 14px;
+        gap: 10px;
+    }
+    .vdc-detail .stat-cell .stat-icon {
+        width: 36px;
+        height: 36px;
+    }
+    .vdc-detail .news-card-body {
+        padding: 17px;
+    }
+}
+@media (max-width: 480px) {
+    .vdc-detail .stat-strip {
+        grid-template-columns: 1fr 1fr;
+    }
+    .vdc-detail .stat-cell {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .vdc-detail .stat-cell .stat-value {
+        font-size: 18px;
+    }
+    .vdc-detail .dl-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+    .vdc-detail .question-card {
+        padding: 15px;
+    }
+}
+
+/* Match the vendor profile's blue and neutral detail-page styling. */
+.vdc-detail {
+    --vd-primary: #2563eb;
+    --vd-primary-dark: #1d4ed8;
+    --vd-primary-soft: #eaf1ff;
+    --vd-text: #1a2233;
+    --vd-heading: #0f172a;
+    --vd-muted: #6b7385;
+    --vd-border: #e6e9f0;
+    --vd-border-strong: #d8dfeb;
+    --vd-surface: #fff;
+    --vd-background: #f4f6fb;
+    --vd-danger: #b42318;
+    --vd-danger-bg: #fef2f2;
+    --vd-success: #15803d;
+    --vd-success-bg: #e3f6ea;
+    --vd-warning: #b45309;
+    --vd-warning-bg: #fdf1dc;
+    background: var(--vd-background);
+    padding: 22px 24px 36px;
+}
+.vdc-detail .vdc-kicker {
+    margin-bottom: 7px;
+    color: var(--vd-primary);
+    font-size: 11px;
+    letter-spacing: .12em;
+}
+.vdc-detail .vdc-kicker::before { display: none; }
+.vdc-detail .page-head {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 12px;
+    margin: 4px 0 22px;
+    padding: 0;
+    border: 0;
+}
+.vdc-detail .page-head > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.vdc-detail .page-head h1 {
+    font-size: 25px;
+    letter-spacing: -.45px;
+    color: var(--vd-heading);
+}
+.vdc-detail .page-head .muted {
+    gap: 6px;
+    margin-top: 6px;
+    color: var(--vd-muted);
+    font-size: 13px;
+}
+.vdc-detail .page-head .actions {
+    flex: 0 0 auto;
+    gap: 10px;
+}
+.vdc-detail .news-card,
+.vdc-detail .stat-cell {
+    border: 1px solid var(--vd-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, .045);
+    transition: none;
+}
+.vdc-detail .news-card {
+    margin-bottom: 16px;
+}
+.vdc-detail .news-card:hover,
+.vdc-detail .stat-cell:hover {
+    box-shadow: 0 3px 14px rgba(31, 48, 71, .045);
+    transform: none;
+}
+.vdc-detail .news-card-head {
+    min-height: 0;
+    padding: 17px 19px;
+    background: #fff;
+    border-bottom: 1px solid #edf0f4;
+}
+.vdc-detail .news-card-head h2 {
+    color: #2c3a4d;
+    font-size: 14px;
+    letter-spacing: 0;
+}
+.vdc-detail .news-card-head h2 i {
+    display: inline;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: transparent;
+    color: var(--vd-primary);
+    font-size: inherit;
+}
+.vdc-detail .news-card-body { padding: 18px 19px; }
+.vdc-detail .news-btn {
+    min-height: 40px;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 12.5px;
+}
+.vdc-detail .news-btn-outline {
+    border-color: var(--vd-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-detail .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vd-heading);
+    transform: none;
+}
+.vdc-detail .news-btn-primary {
+    border-color: var(--vd-primary);
+    background: var(--vd-primary);
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-detail .news-btn-primary:hover {
+    border-color: var(--vd-primary-dark);
+    background: var(--vd-primary-dark);
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-detail .news-btn-danger {
+    border-color: var(--vd-danger);
+    background: var(--vd-danger);
+    color: #fff;
+}
+.vdc-detail .news-btn-danger:hover {
+    border-color: #9a1c13;
+    background: #9a1c13;
+    color: #fff;
+}
+.vdc-detail .stat-strip { gap: 12px; margin-bottom: 20px; }
+.vdc-detail .stat-cell { padding: 16px 18px; }
+.vdc-detail .stat-cell::after { background: rgba(37, 99, 235, .035); }
+.vdc-detail .stat-cell .stat-icon {
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary);
+}
+.vdc-detail .stat-cell .stat-label { color: var(--vd-muted); }
+.vdc-detail .stat-cell .stat-value { color: var(--vd-heading); }
+.vdc-detail .detail-layout {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 22px;
+    margin-bottom: 16px;
+}
+.vdc-detail .detail-layout > aside { top: 18px; }
+.vdc-detail .dl-grid { gap: 18px 22px; }
+.vdc-detail .dl-item { padding: 0; border-bottom: 0; }
+.vdc-detail .dl-item .dt,
+.vdc-detail .notes-block .dt {
+    font-size: 11px;
+    letter-spacing: .06em;
+    color: var(--vd-muted);
+}
+.vdc-detail .dl-item .dt { margin-bottom: 4px; }
+.vdc-detail .notes-block .dt { margin-bottom: 6px; }
+.vdc-detail .dl-item .dd {
+    color: var(--vd-text);
+    font-size: 13.5px;
+    font-weight: 400;
+}
+.vdc-detail .dl-item .dd.empty,
+.vdc-detail .notes-block .dd.empty {
+    color: var(--vd-muted);
+    font-weight: 400;
+}
+.vdc-detail .notes-block {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid #edf0f4;
+}
+.vdc-detail .notes-block .dd {
+    color: var(--vd-text);
+    font-size: 13px;
+    line-height: 1.6;
+}
+.vdc-detail .contact-row {
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom-color: #f1f4f8;
+}
+.vdc-detail .contact-avatar {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    box-shadow: none;
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary-dark);
+}
+.vdc-detail .contact-info .contact-name {
+    color: var(--vd-heading);
+    font-size: 13px;
+}
+.vdc-detail .contact-info .contact-email {
+    margin-top: 0;
+    color: var(--vd-muted);
+    font-size: 11.5px;
+}
+.vdc-detail .badge {
+    padding: 3px 9px;
+    border: 0;
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary);
+    font-size: 10.5px;
+    line-height: 1.5;
+}
+.vdc-detail .badge-lg { padding: 4px 11px; font-size: 11px; }
+.vdc-detail .badge-success { background: var(--vd-success-bg); color: var(--vd-success); }
+.vdc-detail .badge-danger { background: var(--vd-danger-bg); color: var(--vd-danger); }
+.vdc-detail .badge-warning { background: var(--vd-warning-bg); color: var(--vd-warning); }
+.vdc-detail .badge-muted { background: #f1f3f7; color: var(--vd-muted); }
+.vdc-detail .action-stack { gap: 9px; }
+.vdc-detail .action-stack .news-btn {
+    min-height: 40px;
+    padding: 9px 16px;
+    font-size: 12.5px;
+}
+.vdc-detail .action-stack .news-btn i {
+    width: auto;
+    color: var(--vd-primary);
+}
+.vdc-detail .action-stack .news-btn-danger i { color: inherit; }
+.vdc-detail .action-stack .divider { background: #edf0f4; }
+.vdc-detail .question-card {
+    border-color: var(--vd-border);
+    background: #fbfcfe;
+}
+.vdc-detail .question-card:hover {
+    border-color: var(--vd-border-strong);
+    box-shadow: 0 2px 8px rgba(31, 48, 71, .04);
+}
+.vdc-detail .question-card .question-meta { color: var(--vd-muted); }
+.vdc-detail .question-card .question-meta .q-code {
+    border-color: #e9eef5;
+    background: #eef2f8;
+    color: #475569;
+}
+.vdc-detail .question-card .question-text { color: var(--vd-heading); }
+.vdc-detail .question-card .answer {
+    border-color: #e9eef5;
+    background: #fff;
+    color: var(--vd-text);
+}
+.vdc-detail .question-card .answer.empty {
+    border-style: solid;
+    background: #fafbfc;
+    color: var(--vd-muted);
+}
+.vdc-detail .question-card .question-links { border-top-color: #e3e9f2; }
+.vdc-detail .question-card .question-links a { color: var(--vd-primary); }
+.vdc-detail .empty-state {
+    padding: 32px 20px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--vd-muted);
+}
+.vdc-detail .empty-state i { color: #c3cad6; }
+@media (max-width: 991.98px) {
+    .vdc-detail .dl-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 767.98px) {
+    .vdc-detail { padding: 22px 24px 36px; }
+    .vdc-detail .page-head {
+        align-items: flex-start;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    .vdc-detail .page-head .actions { width: auto; }
+    .vdc-detail .page-head .actions .news-btn { flex: 0 0 auto; }
+    .vdc-detail .news-card-body { padding: 18px 19px; }
+}
+@media (max-width: 576px) {
+    .vdc-detail { padding: 12px; }
+    .vdc-detail .news-card-body { padding: 16px; }
+    .vdc-detail .news-card-head { padding: 14px 16px; }
+    .vdc-detail .page-head .actions { width: 100%; }
+    .vdc-detail .page-head .actions .news-btn { flex: 1 1 auto; }
+    .vdc-detail .stat-strip { grid-template-columns: 1fr; }
+    .vdc-detail .stat-cell { padding: 14px 16px; }
+}
+
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-detail">
+    <div class="vdc-kicker">Assignment tracking</div>
+
+    <!-- Page head -->
+    <div class="page-head">
+        <div>
+            <h1>{{ assignment.title }}</h1>
+            <div class="muted">
+                <span><i class="fas fa-hashtag me-1"></i>{{ assignment.assignment_code }}</span>
+                <span class="sep">·</span>
+                <span><i class="fas fa-building me-1"></i>{{ assignment.vendor.vendor_name }}</span>
+                <span class="sep">·</span>
+                <span><i class="fas fa-calendar me-1"></i>{{ assignment.reporting_year }}</span>
+                <span class="sep">·</span>
+                <span class="badge badge-lg">{{ assignment.get_status_display }}</span>
+            </div>
+        </div>
+        <div class="actions">
+            <a class="news-btn news-btn-outline"
+               href="{% url 'vendor_data_collection:assignment-list' %}">
+                <i class="fas fa-arrow-left"></i> Back
+            </a>
+            <a class="news-btn news-btn-outline"
+               href="{% url 'vendor_data_collection:assignment-update' assignment.pk %}">
+                <i class="fas fa-pen"></i> Edit assignment
+            </a>
+        </div>
+    </div>
+
+    <!-- Stats strip -->
+    <div class="stat-strip">
+        <div class="stat-cell">
+            <div class="stat-icon"><i class="fas fa-circle-check"></i></div>
+            <div class="stat-body">
+                <span class="stat-label">Status</span>
+                <span class="stat-value sm">{{ assignment.get_status_display }}</span>
+            </div>
+        </div>
+        <div class="stat-cell">
+            <div class="stat-icon"><i class="fas fa-list-check"></i></div>
+            <div class="stat-body">
+                <span class="stat-label">Questions</span>
+                <span class="stat-value">{{ question_count }}</span>
+            </div>
+        </div>
+        <div class="stat-cell">
+            <div class="stat-icon"><i class="fas fa-reply-all"></i></div>
+            <div class="stat-body">
+                <span class="stat-label">Responses</span>
+                <span class="stat-value">{{ response_count }}</span>
+            </div>
+        </div>
+        <div class="stat-cell">
+            <div class="stat-icon"><i class="fas fa-hourglass-half"></i></div>
+            <div class="stat-body">
+                <span class="stat-label">Due date</span>
+                <span class="stat-value sm">{{ assignment.due_at|date:"d M Y, H:i" }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main two-column layout -->
+    <div class="detail-layout">
+
+        <!-- LEFT: Assignment information + participating contacts -->
+        <section class="news-card">
+            <div class="news-card-head">
+                <h2><i class="fas fa-clipboard-list"></i>Assignment details</h2>
+            </div>
+            <div class="news-card-body">
+                <div class="dl-grid">
+                    <div class="dl-item">
+                        <span class="dt">Vendor</span>
+                        <p class="dd">{{ assignment.vendor.vendor_name }}</p>
+                    </div>
+                    <div class="dl-item">
+                        <span class="dt">Period</span>
+                        <p class="dd">{{ assignment.reporting_period_label|default:assignment.reporting_year }}</p>
+                    </div>
+                    <div class="dl-item">
+                        <span class="dt">Question set</span>
+                        <p class="dd {% if not assignment.question_set %}empty{% endif %}">
+                            {{ assignment.question_set|default:"Custom snapshot" }}
+                        </p>
+                    </div>
+                    <div class="dl-item">
+                        <span class="dt">Plants</span>
+                        <p class="dd">
+                            {% for p in assignment.plants.all %}
+                                <span class="badge">{{ p }}</span>
+                            {% empty %}
+                                <span class="empty">—</span>
+                            {% endfor %}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="notes-block">
+                    <span class="dt">Instructions</span>
+                    <p class="dd">{{ assignment.instructions|default:"—"|linebreaksbr }}</p>
+                </div>
+
+                <div class="notes-block">
+                    <span class="dt">Participating contacts</span>
+                    {% for link in assignment.contacts.all %}
+                        <div class="contact-row">
+                            <div class="contact-avatar">
+                                {{ link.vendor_contact.full_name|slice:":1"|upper }}
+                            </div>
+                            <div class="contact-info">
+                                <div class="contact-name">
+                                    {{ link.vendor_contact.full_name }}
+                                    {% if link.is_primary_coordinator %}<span class="badge">Coordinator</span>{% endif %}
+                                </div>
+                                <div class="contact-email">{{ link.vendor_contact.email }}</div>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <p class="dd empty">No contacts linked.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT: Assignment actions -->
+        <aside class="d-flex flex-column gap-3">
+
+            <section class="news-card">
+                <div class="news-card-head">
+                    <h2><i class="fas fa-bolt"></i>Assignment actions</h2>
+                </div>
+                <div class="news-card-body">
+                    <div class="action-stack">
+                        <a class="news-btn news-btn-outline"
+                           href="{% url 'vendor_data_collection:assignment-extend-due-date' assignment.pk %}">
+                            <i class="fas fa-calendar-plus"></i> Extend due date
+                        </a>
+                        {% if assignment.status == 'SUBMITTED' or assignment.status == 'CLOSED' or assignment.status == 'CANCELLED' %}
+                            <a class="news-btn news-btn-outline"
+                               href="{% url 'vendor_data_collection:assignment-reopen' assignment.pk %}">
+                                <i class="fas fa-rotate-left"></i> Reopen assignment
+                            </a>
+                        {% endif %}
+                        <div class="divider"></div>
+                        <a class="news-btn news-btn-danger"
+                           href="{% url 'vendor_data_collection:assignment-cancel' assignment.pk %}">
+                            <i class="fas fa-ban"></i> Cancel assignment
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+        </aside>
+    </div>
+
+    <!-- Assigned questions & responses -->
+    <div class="news-card">
+        <div class="news-card-head">
+            <h2><i class="fas fa-list-check"></i>Assigned questions &amp; responses</h2>
+            <span class="badge badge-muted">{{ question_count }} total</span>
+        </div>
+        <div class="news-card-body">
+            <div class="question-list">
+                {% for q in assignment.assigned_questions.all %}
+                    <div class="question-card">
+                        <div class="question-meta">
+                            <span class="q-code">{{ q.question_code }} v{{ q.question_version }}</span>
+                            <span>·</span>
+                            <span>{{ q.category_name }}</span>
+                            <span>·</span>
+                            <span>{{ q.get_answer_type_display }}</span>
+                        </div>
+                        <span class="question-text">
+                            {{ q.question_text }}{% if q.is_required %}<span class="required">*</span>{% endif %}
+                        </span>
+                        <p class="answer {% if not q.response %}empty{% endif %}">
+                            {% if q.response %}{{ q.response.get_answer_value|default:"Not answered" }}{% else %}Not answered{% endif %}
+                        </p>
+                        {% if q.response %}
+                            <div class="question-links">
+                                <a href="{% url 'vendor_data_collection:response-history' q.response.pk %}">
+                                    <i class="fas fa-clock-rotate-left"></i>View response history
+                                </a>
+                                {% for e in q.response.evidence.all %}
+                                    <a href="{% url 'vendor_data_collection:evidence-download' e.pk %}">
+                                        <i class="fas fa-paperclip"></i>{{ e.original_filename }}
+                                    </a>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% empty %}
+                    <div class="empty-state">
+                        <i class="fas fa-inbox"></i>
+                        No question snapshots found.
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

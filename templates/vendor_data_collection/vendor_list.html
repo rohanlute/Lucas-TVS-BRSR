@@ -1,0 +1,512 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}Vendor Directory | BRSR{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-list {
+    --vl-primary: #2563eb;
+    --vl-primary-dark: #1d4ed8;
+    --vl-primary-soft: #eaf1ff;
+    --vl-text: #1a2233;
+    --vl-heading: #0f172a;
+    --vl-muted: #6b7385;
+    --vl-border: #e6e9f0;
+    --vl-border-strong: #d8dfeb;
+    --vl-surface: #ffffff;
+    --vl-background: #f4f6fb;
+    --vl-danger: #b42318;
+    --vl-danger-bg: #fef2f2;
+    --vl-success: #15803d;
+    --vl-success-bg: #e3f6ea;
+
+    color: var(--vl-text);
+    background: var(--vl-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-list *, .vdc-list *::before, .vdc-list *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-list .vdc-kicker {
+    font-size: 11px;
+    color: var(--vl-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-list .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-list .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vl-heading);
+}
+.vdc-list .page-head .muted {
+    color: var(--vl-muted);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+/* ---------- Cards ---------- */
+.vdc-list .news-card {
+    background: var(--vl-surface);
+    border: 1px solid var(--vl-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.vdc-list .news-card-head {
+    padding: 17px 19px;
+    border-bottom: 1px solid #edf0f4;
+    background: #fff;
+}
+.vdc-list .news-card-head h2 {
+    margin: 0;
+    color: #2c3a4d;
+    font-size: 14px;
+    font-weight: 700;
+}
+.vdc-list .news-card-body { padding: 18px 19px; }
+
+/* ---------- Filter toolbar ---------- */
+.vdc-list .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+.vdc-list .filter-row .form-control,
+.vdc-list .filter-row .form-select {
+    height: 42px;
+    min-height: 42px;
+    padding: 9px 12px;
+    border: 1px solid var(--vl-border-strong);
+    border-radius: 8px;
+    font-size: 13px;
+    background: #fff;
+    color: #344256;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.vdc-list .filter-row .form-control { flex: 1 1 260px; max-width: 360px; }
+.vdc-list .filter-row .form-select { flex: 0 1 180px; }
+.vdc-list .filter-row .form-control:focus,
+.vdc-list .filter-row .form-select:focus {
+    border-color: var(--vl-primary) !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12) !important;
+}
+
+/* ---------- Buttons ---------- */
+.vdc-list .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .18s ease;
+    white-space: nowrap;
+}
+.vdc-list .news-btn-outline {
+    border-color: var(--vl-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-list .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vl-heading);
+}
+.vdc-list .news-btn-primary {
+    border-color: var(--vl-primary);
+    background: var(--vl-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-list .news-btn-primary:hover {
+    border-color: var(--vl-primary-dark);
+    background: var(--vl-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+.vdc-list .news-btn-sm {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+}
+.vdc-list .news-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Action buttons (View / Edit) ---------- */
+.vdc-list .action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.vdc-list .action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .16s ease;
+    border: 1px solid transparent;
+    line-height: 1;
+    white-space: nowrap;
+}
+.vdc-list .action-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+.vdc-list .action-btn-view {
+    background: var(--vl-primary-soft);
+    color: var(--vl-primary-dark);
+    border-color: #d4e2ff;
+}
+.vdc-list .action-btn-view:hover {
+    background: #dbe8ff;
+    border-color: #b9d2ff;
+    color: var(--vl-primary-dark);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, .15);
+}
+.vdc-list .action-btn-edit {
+    background: #fff;
+    color: #536174;
+    border-color: var(--vl-border-strong);
+}
+.vdc-list .action-btn-edit:hover {
+    background: #f7f9fb;
+    border-color: #bdc9d5;
+    color: var(--vl-heading);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(31, 48, 71, .08);
+}
+.vdc-list .action-btn:active {
+    transform: translateY(0);
+}
+.vdc-list .action-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Table ---------- */
+.vdc-list .table-wrap {
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid var(--vl-border);
+}
+.vdc-list table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 820px;
+    background: #fff;
+}
+.vdc-list th, .vdc-list td {
+    text-align: left;
+    padding: 13px 14px;
+    border-bottom: 1px solid #edf0f5;
+    vertical-align: middle;
+    font-size: 13px;
+}
+.vdc-list th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--vl-muted);
+    background: #fafbfc;
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.vdc-list tbody tr:last-child td { border-bottom: none; }
+.vdc-list tbody tr { transition: background .15s ease; }
+.vdc-list tbody tr:hover { background: #fafbfe; }
+.vdc-list td strong { color: var(--vl-heading); font-weight: 700; }
+.vdc-list .muted { color: var(--vl-muted); }
+.vdc-list .small { font-size: 11.5px; }
+
+/* ---------- Badges ---------- */
+.vdc-list .badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: var(--vl-primary-soft);
+    color: var(--vl-primary);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+    margin: 2px 3px 2px 0;
+}
+.vdc-list .badge-success {
+    background: var(--vl-success-bg);
+    color: var(--vl-success);
+}
+.vdc-list .badge-danger {
+    background: var(--vl-danger-bg);
+    color: var(--vl-danger);
+}
+.vdc-list .badge-muted {
+    background: #f1f3f7;
+    color: var(--vl-muted);
+}
+
+/* ---------- Empty ---------- */
+.vdc-list .empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--vl-muted);
+}
+.vdc-list .empty-state strong {
+    display: block;
+    color: var(--vl-heading);
+    margin-bottom: 6px;
+    font-size: 15px;
+}
+.vdc-list .empty-state p {
+    margin: 0 0 16px;
+    font-size: 13px;
+}
+
+/* ---------- Pagination ---------- */
+.vdc-list .pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 19px;
+    border-top: 1px solid #edf0f4;
+    background: #fbfcfe;
+    font-size: 12px;
+    color: var(--vl-muted);
+}
+.vdc-list .pagination .pages { display: flex; gap: 8px; }
+
+/* ---------- Stats strip ---------- */
+.vdc-list .overview-strip {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: var(--vl-primary-soft);
+    color: var(--vl-primary-dark);
+    border: 1px solid #d8e5ff;
+    border-radius: 11px;
+    padding: 11px 16px;
+    margin-bottom: 18px;
+    font-size: 12px;
+    font-weight: 650;
+}
+.vdc-list .overview-strip span + span {
+    border-left: 1px solid #c8d8f7;
+    padding-left: 14px;
+}
+.vdc-list .overview-strip b {
+    font-size: 15px;
+    color: var(--vl-heading);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 850px) {
+    .vdc-list { padding: 16px; }
+    .vdc-list .page-head { margin-bottom: 16px; }
+    .vdc-list .news-card-body { padding: 16px; }
+}
+@media (max-width: 576px) {
+    .vdc-list { padding: 12px; }
+    .vdc-list .filter-row .form-control,
+    .vdc-list .filter-row .form-select { flex: 1 1 100%; max-width: 100%; }
+    .vdc-list .filter-row .news-btn { flex: 1 1 100%; }
+    .vdc-list .action-group { flex-direction: column; align-items: stretch; }
+    .vdc-list .action-btn { justify-content: center; }
+}
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-list">
+    <div class="vdc-kicker">Supplier network</div>
+
+    <div class="page-head">
+        <div>
+            <h1>Vendor Directory</h1>
+            <div class="muted">Manage supplier profiles and portal contacts</div>
+        </div>
+        <a class="news-btn news-btn-primary" href="{% url 'vendor_data_collection:vendor-create' %}">
+            <i class="fas fa-plus"></i> Add vendor
+        </a>
+    </div>
+
+    <!-- Overview strip -->
+    <div class="overview-strip">
+        <span>Vendors: <b>{{ vendors|length }}{% if is_paginated %}+{% endif %}</b></span>
+        {% if request.GET.q %}<span>Search: <b>{{ request.GET.q }}</b></span>{% endif %}
+        {% if request.GET.status %}<span>Status: <b>{{ request.GET.status|capfirst }}</b></span>{% endif %}
+    </div>
+
+    <!-- Filters -->
+    <div class="news-card">
+        <div class="news-card-head">
+            <h2><i class="fas fa-filter me-2 text-primary"></i>Filter vendors</h2>
+        </div>
+        <div class="news-card-body">
+            <form method="get" class="filter-row">
+                <input class="form-control"
+                       name="q"
+                       value="{{ request.GET.q }}"
+                       placeholder="Search name, code, GST or city">
+                <select class="form-select" name="status">
+                    <option value="">All statuses</option>
+                    <option value="active"   {% if request.GET.status == 'active' %}selected{% endif %}>Active</option>
+                    <option value="inactive" {% if request.GET.status == 'inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+                <button class="news-btn news-btn-primary" type="submit">
+                    <i class="fas fa-search"></i> Search
+                </button>
+                <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:vendor-list' %}">
+                    <i class="fas fa-rotate-left"></i> Reset
+                </a>
+            </form>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="news-card">
+        <div class="news-card-head">
+            <h2><i class="fas fa-building me-2 text-primary"></i>Vendors</h2>
+        </div>
+        <div class="news-card-body" style="padding:0;">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Vendor</th>
+                            <th>Category</th>
+                            <th>Contacts</th>
+                            <th>Assignments</th>
+                            <th>Status</th>
+                            <th style="width:170px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for vendor in vendors %}
+                        <tr>
+                            <td>
+                                <strong>{{ vendor.vendor_name }}</strong>
+                                <div class="muted small">{{ vendor.vendor_code }} · {{ vendor.city }}</div>
+                            </td>
+                            <td>{{ vendor.get_category_display }}</td>
+                            <td>
+                                <span class="badge badge-muted">{{ vendor.contact_count|default:vendor.contacts.count }}</span>
+                            </td>
+                            <td>
+                                <span class="badge badge-muted">{{ vendor.assignment_count|default:vendor.assignments.count }}</span>
+                            </td>
+                            <td>
+                                {% if vendor.is_active %}
+                                    <span class="badge badge-success">
+                                        <i class="fas fa-circle" style="font-size:6px;vertical-align:middle;margin-right:3px;"></i>
+                                        Active
+                                    </span>
+                                {% else %}
+                                    <span class="badge badge-danger">
+                                        <i class="fas fa-circle" style="font-size:6px;vertical-align:middle;margin-right:3px;"></i>
+                                        Inactive
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="action-group">
+                                    <a href="{% url 'vendor_data_collection:vendor-detail' vendor.pk %}"
+                                       class="action-btn action-btn-view"
+                                       title="View vendor details">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                            <circle cx="12" cy="12" r="3"></circle>
+                                        </svg>
+                                        View
+                                    </a>
+                                    <a href="{% url 'vendor_data_collection:vendor-update' vendor.pk %}"
+                                       class="action-btn action-btn-edit"
+                                       title="Edit vendor">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                        </svg>
+                                        Edit
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty-state">
+                                    <strong>No vendors found</strong>
+                                    <p>Try adjusting your search or add a new vendor to get started.</p>
+                                    <a class="news-btn news-btn-primary" href="{% url 'vendor_data_collection:vendor-create' %}">
+                                        <i class="fas fa-plus"></i> Add vendor
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if is_paginated %}
+            <div class="pagination">
+                <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                <div class="pages">
+                    {% if page_obj.has_previous %}
+                        <a class="news-btn news-btn-outline news-btn-sm"
+                           href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}">
+                            ← Previous
+                        </a>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <a class="news-btn news-btn-outline news-btn-sm"
+                           href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}">
+                            Next →
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,458 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}Submitted Vendors Data | BRSR{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-list {
+    --vl-primary: #2563eb;
+    --vl-primary-dark: #1d4ed8;
+    --vl-primary-soft: #eaf1ff;
+    --vl-text: #1a2233;
+    --vl-heading: #0f172a;
+    --vl-muted: #6b7385;
+    --vl-border: #e6e9f0;
+    --vl-border-strong: #d8dfeb;
+    --vl-surface: #ffffff;
+    --vl-background: #f4f6fb;
+    --vl-danger: #b42318;
+    --vl-danger-bg: #fef2f2;
+
+    color: var(--vl-text);
+    background: var(--vl-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-list *, .vdc-list *::before, .vdc-list *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-list .vdc-kicker {
+    font-size: 11px;
+    color: var(--vl-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-list .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-list .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vl-heading);
+}
+.vdc-list .page-head .muted {
+    color: var(--vl-muted);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+/* ---------- Cards ---------- */
+.vdc-list .news-card {
+    background: var(--vl-surface);
+    border: 1px solid var(--vl-border);
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(23,43,77,.045);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.vdc-list .news-card-head {
+    padding: 17px 19px;
+    border-bottom: 1px solid #edf0f4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.vdc-list .news-card-head h2 {
+    font-size: 14px;
+    margin: 0;
+    font-weight: 700;
+    color: #2c3a4d;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.vdc-list .news-card-head h2 i { color: var(--vl-primary); }
+.vdc-list .news-card-body { padding: 18px 19px; }
+
+/* ---------- Toolbar (search) ---------- */
+.vdc-list .list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 19px;
+    border-bottom: 1px solid #edf0f4;
+    background: #fbfcfe;
+}
+.vdc-list .list-toolbar .search-input {
+    flex: 1 1 280px;
+    min-width: 0;
+    max-width: 420px;
+    min-height: 42px;
+    padding: 10px 13px;
+    border: 1px solid var(--vl-border-strong);
+    border-radius: 9px;
+    background: #fff;
+    color: #344256;
+    font-size: 13px;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.vdc-list .list-toolbar .search-input:focus {
+    border-color: var(--vl-primary) !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12) !important;
+}
+.vdc-list .list-toolbar .year-input {
+    flex: 0 0 150px;
+    min-height: 42px;
+    padding: 10px 13px;
+    border: 1px solid var(--vl-border-strong);
+    border-radius: 9px;
+    background: #fff;
+    color: #344256;
+    font-size: 13px;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.vdc-list .list-toolbar .year-input:focus {
+    border-color: var(--vl-primary) !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12) !important;
+}
+.vdc-list .list-toolbar .search-actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+}
+
+/* ---------- Buttons ---------- */
+.vdc-list .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .18s ease;
+    white-space: nowrap;
+}
+.vdc-list .news-btn-outline {
+    border-color: var(--vl-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-list .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vl-heading);
+}
+.vdc-list .news-btn-primary {
+    border-color: var(--vl-primary);
+    background: var(--vl-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-list .news-btn-primary:hover {
+    border-color: var(--vl-primary-dark);
+    background: var(--vl-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+.vdc-list .news-btn-sm {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+}
+.vdc-list .news-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Table ---------- */
+.vdc-list .table-wrap {
+    overflow-x: auto;
+    border-radius: 0 0 16px 16px;
+}
+.vdc-list table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 900px;
+    background: #fff;
+}
+.vdc-list th, .vdc-list td {
+    text-align: left;
+    padding: 13px 16px;
+    border-bottom: 1px solid #edf0f5;
+    vertical-align: middle;
+    font-size: 13px;
+}
+.vdc-list th {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vl-muted);
+    background: #fafbfc;
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.vdc-list tbody tr:last-child td { border-bottom: none; }
+.vdc-list tbody tr:hover { background: #fafbfe; }
+.vdc-list td strong { color: var(--vl-heading); font-weight: 700; }
+.vdc-list td .muted {
+    color: var(--vl-muted);
+    font-size: 11.5px;
+    margin-top: 3px;
+    line-height: 1.5;
+}
+.vdc-list td a:not(.news-btn) {
+    color: var(--vl-primary);
+    text-decoration: none;
+    font-weight: 600;
+}
+.vdc-list td a:not(.news-btn):hover { text-decoration: underline; }
+
+/* Confirmation ID chip */
+.vdc-list .confirm-id {
+    display: inline-block;
+    padding: 3px 9px;
+    border: 1px solid #dcece4;
+    border-radius: 6px;
+    background: #f3f7f4;
+    color: #456256;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+/* Row action button */
+.vdc-list .row-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 6px 11px;
+    border: 1px solid var(--vl-border-strong);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--vl-primary);
+    font-size: 11.5px;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all .18s ease;
+}
+.vdc-list .row-action:hover {
+    border-color: var(--vl-primary);
+    background: var(--vl-primary-soft);
+    color: var(--vl-primary-dark);
+}
+
+/* ---------- Empty state ---------- */
+.vdc-list .empty-state {
+    padding: 48px 20px;
+    text-align: center;
+    color: var(--vl-muted);
+    font-size: 13px;
+}
+.vdc-list .empty-state i {
+    display: block;
+    font-size: 30px;
+    color: #c3cad6;
+    margin-bottom: 12px;
+}
+.vdc-list .empty-state .empty-title {
+    display: block;
+    color: var(--vl-heading);
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+.vdc-list .empty-state p { margin: 0; }
+
+/* ---------- Pagination ---------- */
+.vdc-list .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 16px 19px;
+    border-top: 1px solid #edf0f4;
+    background: #fbfcfe;
+}
+.vdc-list .pagination .page-info {
+    color: var(--vl-muted);
+    font-size: 12.5px;
+}
+.vdc-list .pagination .page-info strong {
+    color: var(--vl-heading);
+    font-weight: 700;
+}
+.vdc-list .pagination .page-links {
+    display: flex;
+    gap: 8px;
+}
+.vdc-list .pagination .page-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 34px;
+    padding: 6px 12px;
+    border: 1px solid var(--vl-border-strong);
+    border-radius: 7px;
+    background: #fff;
+    color: #536174;
+    font-size: 12px;
+    font-weight: 650;
+    text-decoration: none;
+    transition: all .18s ease;
+}
+.vdc-list .pagination .page-link:hover {
+    border-color: var(--vl-primary);
+    background: var(--vl-primary-soft);
+    color: var(--vl-primary-dark);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 991.98px) {
+    .vdc-list .list-toolbar .search-actions { margin-left: 0; }
+    .vdc-list .list-toolbar .search-input,
+    .vdc-list .list-toolbar .year-input { flex: 1 1 auto; max-width: none; }
+}
+@media (max-width: 576px) {
+    .vdc-list { padding: 12px; }
+    .vdc-list .news-card-body { padding: 16px; }
+    .vdc-list .news-card-head { padding: 14px 16px; }
+    .vdc-list .list-toolbar { padding: 14px 16px; }
+    .vdc-list .list-toolbar .search-actions { width: 100%; }
+    .vdc-list .list-toolbar .search-actions .news-btn { flex: 1; }
+    .vdc-list .page-head .actions { width: 100%; }
+    .vdc-list .page-head .actions .news-btn { flex: 1 1 auto; }
+}
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-list">
+    <div class="vdc-kicker">Vendor data collection</div>
+
+    <!-- Page head -->
+    <div class="page-head">
+        <div>
+            <h1>Submitted Vendors Data</h1>
+            <div class="muted">Read-only submitted responses and supporting evidence</div>
+        </div>
+        <a class="news-btn news-btn-primary" href="{% url 'vendor_data_collection:submitted-data-export-csv' %}">
+            <i class="fas fa-download"></i> Export CSV
+        </a>
+    </div>
+
+    <div class="news-card">
+        <!-- Search toolbar -->
+        <form method="get" class="list-toolbar">
+            <input class="search-input" type="search" name="q" value="{{ request.GET.q }}"
+                   placeholder="Search vendor, assignment or confirmation">
+            <input class="year-input" type="search" name="year" value="{{ request.GET.year }}"
+                   placeholder="Reporting year">
+            <div class="search-actions">
+                <button class="news-btn news-btn-primary" type="submit">
+                    <i class="fas fa-magnifying-glass"></i> Search
+                </button>
+                <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:submitted-data-list' %}">
+                    Reset
+                </a>
+            </div>
+        </form>
+
+        <!-- Table -->
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Vendor</th>
+                        <th>Assignment</th>
+                        <th>Reporting year</th>
+                        <th>Submitted by</th>
+                        <th>Submitted at</th>
+                        <th>Confirmation ID</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in submissions %}
+                    <tr>
+                        <td><strong>{{ s.assignment.vendor.vendor_name }}</strong></td>
+                        <td>
+                            {{ s.assignment.assignment_code }}
+                            <div class="muted">{{ s.assignment.title }}</div>
+                        </td>
+                        <td>{{ s.assignment.reporting_year }}</td>
+                        <td>{{ s.submitted_by_contact|default:s.submitted_by_user|default:"—" }}</td>
+                        <td>{{ s.submitted_at|date:"d M Y H:i" }}</td>
+                        <td><span class="confirm-id">{{ s.confirmation_id }}</span></td>
+                        <td>
+                            <a class="row-action" href="{% url 'vendor_data_collection:submitted-assignment-detail' s.assignment.pk %}">
+                                View <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7">
+                            <div class="empty-state">
+                                <i class="fas fa-inbox"></i>
+                                <span class="empty-title">No submissions found</span>
+                                <p>Try adjusting your search filters, or reset to see all submissions.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if is_paginated %}
+        <div class="pagination">
+            <div class="page-info">
+                Page <strong>{{ page_obj.number }}</strong> of <strong>{{ page_obj.paginator.num_pages }}</strong>
+            </div>
+            <div class="page-links">
+                {% if page_obj.has_previous %}
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.year %}&year={{ request.GET.year }}{% endif %}">
+                        <i class="fas fa-arrow-left"></i> Previous
+                    </a>
+                {% endif %}
+                {% if page_obj.has_next %}
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.year %}&year={{ request.GET.year }}{% endif %}">
+                        Next <i class="fas fa-arrow-right"></i>
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

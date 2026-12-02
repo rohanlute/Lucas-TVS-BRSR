@@ -1,0 +1,380 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}Question Sets | BRSR{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-question-sets {
+    --vqs-primary: #2563eb;
+    --vqs-primary-dark: #1d4ed8;
+    --vqs-primary-soft: #eaf1ff;
+    --vqs-text: #1a2233;
+    --vqs-heading: #0f172a;
+    --vqs-muted: #6b7385;
+    --vqs-border: #e6e9f0;
+    --vqs-border-strong: #d8dfeb;
+    --vqs-surface: #ffffff;
+    --vqs-background: #f4f6fb;
+    --vqs-danger: #b42318;
+    --vqs-danger-bg: #fef2f2;
+    --vqs-success: #15803d;
+    --vqs-success-bg: #e3f6ea;
+
+    color: var(--vqs-text);
+    background: var(--vqs-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-question-sets *, .vdc-question-sets *::before, .vdc-question-sets *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-question-sets .vdc-kicker {
+    font-size: 11px;
+    color: var(--vqs-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-question-sets .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-question-sets .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vqs-heading);
+}
+.vdc-question-sets .page-head .muted {
+    color: var(--vqs-muted);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+/* ---------- Cards ---------- */
+.vdc-question-sets .news-card {
+    background: var(--vqs-surface);
+    border: 1px solid var(--vqs-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.vdc-question-sets .news-card-head {
+    padding: 17px 19px;
+    border-bottom: 1px solid #edf0f4;
+    background: #fff;
+}
+.vdc-question-sets .news-card-head h2 {
+    margin: 0;
+    color: #2c3a4d;
+    font-size: 14px;
+    font-weight: 700;
+}
+.vdc-question-sets .news-card-body { padding: 18px 19px; }
+.vdc-question-sets .news-card-body.flush { padding: 0; }
+
+/* ---------- Buttons ---------- */
+.vdc-question-sets .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .18s ease;
+    white-space: nowrap;
+}
+.vdc-question-sets .news-btn-outline {
+    border-color: var(--vqs-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-question-sets .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vqs-heading);
+}
+.vdc-question-sets .news-btn-primary {
+    border-color: var(--vqs-primary);
+    background: var(--vqs-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-question-sets .news-btn-primary:hover {
+    border-color: var(--vqs-primary-dark);
+    background: var(--vqs-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+.vdc-question-sets .news-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Action buttons (Edit) ---------- */
+.vdc-question-sets .action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.vdc-question-sets .action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .16s ease;
+    border: 1px solid transparent;
+    line-height: 1;
+    white-space: nowrap;
+}
+.vdc-question-sets .action-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+.vdc-question-sets .action-btn-edit {
+    background: #fff;
+    color: #536174;
+    border-color: var(--vqs-border-strong);
+}
+.vdc-question-sets .action-btn-edit:hover {
+    background: #f7f9fb;
+    border-color: #bdc9d5;
+    color: var(--vqs-heading);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(31, 48, 71, .08);
+}
+.vdc-question-sets .action-btn:active { transform: translateY(0); }
+.vdc-question-sets .action-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Table ---------- */
+.vdc-question-sets .table-wrap {
+    overflow-x: auto;
+    border-radius: 0 0 14px 14px;
+}
+.vdc-question-sets table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 820px;
+    background: #fff;
+}
+.vdc-question-sets th, .vdc-question-sets td {
+    text-align: left;
+    padding: 13px 14px;
+    border-bottom: 1px solid #edf0f5;
+    vertical-align: middle;
+    font-size: 13px;
+}
+.vdc-question-sets th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--vqs-muted);
+    background: #fafbfc;
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.vdc-question-sets tbody tr:last-child td { border-bottom: none; }
+.vdc-question-sets tbody tr { transition: background .15s ease; }
+.vdc-question-sets tbody tr:hover { background: #fafbfe; }
+.vdc-question-sets td strong { color: var(--vqs-heading); font-weight: 700; }
+.vdc-question-sets .muted { color: var(--vqs-muted); }
+.vdc-question-sets .small { font-size: 11.5px; }
+
+/* ---------- Code chip ---------- */
+.vdc-question-sets .code-chip {
+    display: inline-block;
+    font-family: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #344256;
+    background: #f5f7fa;
+    border: 1px solid #e6e9f0;
+    padding: 3px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+/* ---------- Question count chip ---------- */
+.vdc-question-sets .count-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--vqs-primary-dark);
+    background: var(--vqs-primary-soft);
+    border: 1px solid #d4e2ff;
+    padding: 3px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+/* ---------- Badges ---------- */
+.vdc-question-sets .badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: var(--vqs-primary-soft);
+    color: var(--vqs-primary);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.vdc-question-sets .badge-success { background: var(--vqs-success-bg); color: var(--vqs-success); }
+.vdc-question-sets .badge-danger { background: var(--vqs-danger-bg); color: var(--vqs-danger); }
+
+/* ---------- Empty state ---------- */
+.vdc-question-sets .empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--vqs-muted);
+}
+.vdc-question-sets .empty-state strong {
+    display: block;
+    color: var(--vqs-heading);
+    margin-bottom: 6px;
+    font-size: 15px;
+}
+.vdc-question-sets .empty-state p {
+    margin: 0 0 16px;
+    font-size: 13px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 850px) {
+    .vdc-question-sets { padding: 16px; }
+    .vdc-question-sets .page-head { margin-bottom: 16px; }
+    .vdc-question-sets .news-card-body { padding: 16px; }
+}
+@media (max-width: 576px) {
+    .vdc-question-sets { padding: 12px; }
+    .vdc-question-sets .action-group { flex-direction: column; align-items: stretch; }
+    .vdc-question-sets .action-btn { justify-content: center; }
+}
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-question-sets">
+    <div class="vdc-kicker">Question library</div>
+
+    <!-- Page head -->
+    <div class="page-head">
+        <div>
+            <h1>Question Sets</h1>
+            <div class="muted">Reusable collections for vendor assignments</div>
+        </div>
+        <a class="news-btn news-btn-primary" href="{% url 'vendor_data_collection:question-set-create' %}">
+            <i class="fas fa-plus"></i> Create question set
+        </a>
+    </div>
+
+    <!-- Table -->
+    <div class="news-card">
+        <div class="news-card-head">
+            <h2><i class="fas fa-layer-group me-2 text-primary"></i>All question sets</h2>
+        </div>
+        <div class="news-card-body flush">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Code</th>
+                            <th>Questions</th>
+                            <th>Status</th>
+                            <th style="width:100px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in question_sets %}
+                        <tr>
+                            <td>
+                                <strong>{{ s.name }}</strong>
+                                <div class="muted small">{{ s.description|truncatechars:90 }}</div>
+                            </td>
+                            <td><span class="code-chip">{{ s.code }}</span></td>
+                            <td>
+                                <span class="count-chip">
+                                    <i class="fas fa-list-ul" style="font-size:10px;opacity:.7;"></i>
+                                    {{ s.items.count }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if s.is_active %}
+                                    <span class="badge badge-success">
+                                        <i class="fas fa-circle" style="font-size:6px;vertical-align:middle;margin-right:3px;"></i>
+                                        Active
+                                    </span>
+                                {% else %}
+                                    <span class="badge badge-danger">
+                                        <i class="fas fa-circle" style="font-size:6px;vertical-align:middle;margin-right:3px;"></i>
+                                        Inactive
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="action-group">
+                                    <a href="{% url 'vendor_data_collection:question-set-update' s.pk %}"
+                                       class="action-btn action-btn-edit"
+                                       title="Edit question set">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                        </svg>
+                                        Edit
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5">
+                                <div class="empty-state">
+                                    <strong>No question sets created</strong>
+                                    <p>Create your first question set to group questions for vendor assignments.</p>
+                                    <a class="news-btn news-btn-primary" href="{% url 'vendor_data_collection:question-set-create' %}">
+                                        <i class="fas fa-plus"></i> Create question set
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

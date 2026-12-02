@@ -1,0 +1,8 @@
+{% extends "vendor_data_collection/base.html" %}
+{% block title %}Print {{ assignment.assignment_code }} | BRSR{% endblock %}
+{% block extra_css %}{{ block.super }}<style>@media print{.vdc .page-head .actions,.vdc .btn{display:none!important}.vdc .panel{break-inside:avoid;box-shadow:none}}</style>{% endblock %}
+{% block vdc_content %}
+<div class="page-head"><div><h1>Vendor Data Submission</h1><div class="muted">{{ assignment.assignment_code }} · {{ assignment.reporting_year }}</div></div><button class="btn btn-primary" onclick="window.print()">Print / Save PDF</button></div>
+<div class="panel"><h2>{{ assignment.vendor.vendor_name }}</h2><p><b>Assignment:</b> {{ assignment.title }}</p><p><b>Period:</b> {{ assignment.reporting_period_label|default:assignment.reporting_year }}</p><p><b>Status:</b> {{ assignment.get_status_display }}</p><p><b>Due:</b> {{ assignment.due_at|date:"d M Y H:i" }}</p></div>
+{% for q in assignment.assigned_questions.all %}<div class="question-card"><div class="muted small">{{ q.question_code }} · {{ q.category_name }}</div><strong>{{ q.question_text }}</strong><p class="answer">{% if q.response %}{{ q.response.get_answer_value|default:"—" }}{% else %}—{% endif %}</p>{% if q.response %}{% for e in q.response.evidence.all %}<p class="small">Evidence: {{ e.original_filename }}</p>{% endfor %}{% endif %}</div>{% endfor %}
+{% endblock %}

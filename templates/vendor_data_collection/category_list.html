@@ -1,0 +1,465 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}Question Categories | BRSR{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-category-list {
+    --vcl-primary: #2563eb;
+    --vcl-primary-dark: #1d4ed8;
+    --vcl-primary-soft: #eaf1ff;
+    --vcl-text: #1a2233;
+    --vcl-heading: #0f172a;
+    --vcl-muted: #6b7385;
+    --vcl-border: #e6e9f0;
+    --vcl-border-strong: #d8dfeb;
+    --vcl-surface: #ffffff;
+    --vcl-background: #f4f6fb;
+    --vcl-danger: #b42318;
+    --vcl-danger-bg: #fef2f2;
+    --vcl-danger-border: #f3d4d0;
+    --vcl-success: #15803d;
+    --vcl-success-bg: #e3f6ea;
+    --vcl-success-border: #d4eadb;
+
+    color: var(--vcl-text);
+    background: var(--vcl-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-category-list *, .vdc-category-list *::before, .vdc-category-list *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-category-list .vdc-kicker {
+    font-size: 11px;
+    color: var(--vcl-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-category-list .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-category-list .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vcl-heading);
+    line-height: 1.25;
+}
+.vdc-category-list .page-head .muted {
+    color: var(--vcl-muted);
+    font-size: 13px;
+    margin-top: 6px;
+}
+.vdc-category-list .page-head .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 2px;
+}
+
+/* ---------- Cards ---------- */
+.vdc-category-list .news-card {
+    background: var(--vcl-surface);
+    border: 1px solid var(--vcl-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.vdc-category-list .news-card-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid #edf0f4;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.vdc-category-list .news-card-head h2 {
+    margin: 0;
+    color: #2c3a4d;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.vdc-category-list .news-card-head h2 i { color: var(--vcl-primary); }
+.vdc-category-list .news-card-body { padding: 20px; }
+.vdc-category-list .news-card-body.flush { padding: 0; }
+
+/* =========================================================
+   BUTTON SYSTEM
+   ========================================================= */
+
+/* Base button */
+.vdc-category-list .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.vdc-category-list .news-btn i { font-size: 12px; }
+
+/* Primary */
+.vdc-category-list .news-btn-primary {
+    border-color: var(--vcl-primary);
+    background: var(--vcl-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-category-list .news-btn-primary:hover {
+    border-color: var(--vcl-primary-dark);
+    background: var(--vcl-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgba(37, 99, 235, .24);
+}
+.vdc-category-list .news-btn-primary:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 5px rgba(37, 99, 235, .2);
+}
+
+/* Outline */
+.vdc-category-list .news-btn-outline {
+    border-color: var(--vcl-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-category-list .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vcl-heading);
+    transform: translateY(-1px);
+}
+.vdc-category-list .news-btn-outline:active {
+    transform: translateY(0);
+    background: #eef2f7;
+}
+
+/* Sizes */
+.vdc-category-list .news-btn-sm {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+    gap: 5px;
+}
+.vdc-category-list .news-btn-sm i { font-size: 10.5px; }
+
+/* Focus ring */
+.vdc-category-list .news-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Row action buttons ---------- */
+.vdc-category-list .action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.vdc-category-list .action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 6px 12px;
+    border: 1px solid var(--vcl-border-strong);
+    border-radius: 7px;
+    background: #fff;
+    color: #536174;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all .16s ease;
+}
+.vdc-category-list .action-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+.vdc-category-list .action-btn:hover {
+    border-color: var(--vcl-primary);
+    background: var(--vcl-primary-soft);
+    color: var(--vcl-primary-dark);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, .12);
+}
+.vdc-category-list .action-btn:active {
+    transform: translateY(0);
+    box-shadow: none;
+}
+.vdc-category-list .action-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Table ---------- */
+.vdc-category-list .table-wrap {
+    overflow-x: auto;
+    border-radius: 0 0 14px 14px;
+}
+.vdc-category-list table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed; /* Fixes the table layout so columns don't stretch unnecessarily */
+    min-width: 720px;
+    background: #fff;
+}
+.vdc-category-list th, .vdc-category-list td {
+    text-align: left;
+    padding: 13px 16px;
+    border-bottom: 1px solid #edf0f5;
+    vertical-align: middle;
+    font-size: 13px;
+}
+.vdc-category-list th {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vcl-muted);
+    background: #fafbfc;
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.vdc-category-list tbody tr:last-child td { border-bottom: none; }
+.vdc-category-list tbody tr { transition: background .15s ease; }
+.vdc-category-list tbody tr:hover { background: #fafbfe; }
+.vdc-category-list td strong { color: var(--vcl-heading); font-weight: 700; }
+.vdc-category-list .muted { color: var(--vcl-muted); }
+
+/* 
+ * Fixed column widths & Truncation
+ * We define specific widths for the columns so the description has a set space.
+ */
+.vdc-category-list th:nth-child(1) { width: 20%; } /* Name */
+.vdc-category-list th:nth-child(2) { width: 15%; } /* Code */
+.vdc-category-list th:nth-child(3) { width: auto; } /* Description gets remaining space */
+.vdc-category-list th:nth-child(4) { width: 15%; } /* Status */
+.vdc-category-list th:nth-child(5) { width: 100px; } /* Actions */
+
+.vdc-category-list td .desc-cell {
+    color: #475569;
+    font-size: 12.5px;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+}
+.vdc-category-list td .desc-cell.empty { color: var(--vcl-muted); }
+
+/* ---------- Code chip ---------- */
+.vdc-category-list .code-chip {
+    display: inline-block;
+    font-family: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #344256;
+    background: #f3f7f4;
+    border: 1px solid #e6e9f0;
+    padding: 3px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+/* ---------- Badges ---------- */
+.vdc-category-list .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    border: 1px solid transparent;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.vdc-category-list .badge-success {
+    border-color: var(--vcl-success-border);
+    background: var(--vcl-success-bg);
+    color: var(--vcl-success);
+}
+.vdc-category-list .badge-danger {
+    border-color: var(--vcl-danger-border);
+    background: var(--vcl-danger-bg);
+    color: var(--vcl-danger);
+}
+.vdc-category-list .badge .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+/* ---------- Empty state ---------- */
+.vdc-category-list .empty-state {
+    padding: 48px 20px;
+    text-align: center;
+    color: var(--vcl-muted);
+    font-size: 13px;
+}
+.vdc-category-list .empty-state i {
+    display: block;
+    font-size: 30px;
+    color: #c3cad6;
+    margin-bottom: 12px;
+}
+.vdc-category-list .empty-state strong {
+    display: block;
+    color: var(--vcl-heading);
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: 700;
+}
+.vdc-category-list .empty-state p {
+    margin: 0 0 16px;
+    font-size: 13px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 850px) {
+    .vdc-category-list { padding: 16px; }
+    .vdc-category-list .page-head { margin-bottom: 16px; }
+    .vdc-category-list .news-card-body { padding: 16px; }
+}
+@media (max-width: 576px) {
+    .vdc-category-list { padding: 12px; }
+    .vdc-category-list .news-card-head { padding: 14px 16px; }
+    .vdc-category-list .page-head .actions { width: 100%; }
+    .vdc-category-list .page-head .actions .news-btn { flex: 1 1 auto; }
+    .vdc-category-list .action-group { flex-direction: column; align-items: stretch; }
+    .vdc-category-list .action-btn { justify-content: center; }
+}
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-category-list">
+    <div class="vdc-kicker">Question library</div>
+
+    <!-- Page head -->
+    <div class="page-head">
+        <div>
+            <h1>Question Categories</h1>
+            <div class="muted">Organise the vendor question library.</div>
+        </div>
+        <div class="actions">
+            <a class="news-btn news-btn-primary" href="{% url 'vendor_data_collection:category-create' %}">
+                <i class="fas fa-plus"></i> Add category
+            </a>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="news-card">
+        <div class="news-card-head">
+            <h2><i class="fas fa-sitemap"></i>All categories</h2>
+            <span class="badge badge-success">
+                <span class="dot"></span>
+                {{ categories|length }} total
+            </span>
+        </div>
+        <div class="news-card-body flush">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Code</th>
+                            <th>Description</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in categories %}
+                        <tr>
+                            <td><strong>{{ c.name }}</strong></td>
+                            <td><span class="code-chip">{{ c.code }}</span></td>
+                            <td>
+                                <span class="desc-cell {% if not c.description %}empty{% endif %}" title="{{ c.description }}">
+                                    {{ c.description|default:"—" }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if c.is_active %}
+                                    <span class="badge badge-success">
+                                        <span class="dot"></span>
+                                        Active
+                                    </span>
+                                {% else %}
+                                    <span class="badge badge-danger">
+                                        <span class="dot"></span>
+                                        Inactive
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="action-group">
+                                    <a href="{% url 'vendor_data_collection:category-update' c.pk %}"
+                                       class="action-btn"
+                                       title="Edit category">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                        </svg>
+                                        Edit
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5">
+                                <div class="empty-state">
+                                    <i class="fas fa-folder-open"></i>
+                                    <strong>No categories configured</strong>
+                                    <p>Create your first category to start organizing the question library.</p>
+                                    <a class="news-btn news-btn-primary" href="{% url 'vendor_data_collection:category-create' %}">
+                                        <i class="fas fa-plus"></i> Add category
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

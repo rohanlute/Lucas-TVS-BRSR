@@ -1,3 +1,882 @@
-from django.shortcuts import render
+import hashlib
+import json
+import uuid
+from datetime import date
+from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.views.generic import (
+    TemplateView, ListView, DetailView, CreateView, UpdateView, DeleteView, FormView, View
+)
+from .models import *
+from .forms import *
 
-# Create your views here.
+class InternalAccessMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Replace test_func with the project's granular permission checks if needed."""
+    login_url = 'login'
+
+    def test_func(self):
+        user = self.request.user
+        return user.is_authenticated and (user.is_staff or user.is_superuser)
+
+
+class VendorPortalAccessMixin(LoginRequiredMixin):
+    login_url = 'login'
+
+    def get_vendor_contact(self):
+        contact = getattr(self.request.user, 'brsr_vendor_contact', None)
+        if not contact or not contact.is_active:
+            raise PermissionDenied('Your account is not linked to an active vendor contact.')
+        return contact
+
+    def dispatch(self, request, *args, **kwargs):
+        self.vendor_contact = self.get_vendor_contact() if request.user.is_authenticated else None
+        return super().dispatch(request, *args, **kwargs)
+
+
+def _record_assignment_audit(assignment, action, user, old=None, new=None, reason=''):
+    VendorAssignmentAudit.objects.create(
+        assignment=assignment, action=action, performed_by=user,
+        old_value=old, new_value=new, reason=reason,
+    )
+
+
+def _record_vendor_audit(vendor, action, user, contact=None, old=None, new=None):
+    VendorAuditLog.objects.create(
+        vendor=vendor, contact=contact, action=action, performed_by=user,
+        old_value=old, new_value=new,
+    )
+
+
+def _snapshot_question(question, assignment, display_order):
+    options = list(question.options.filter(is_active=True).values('label', 'value', 'display_order'))
+    return VendorAssignmentQuestion.objects.create(
+        assignment=assignment,
+        source_question=question,
+        question_code=question.question_code,
+        question_version=question.version,
+        question_text=question.question_text,
+        category_name=question.category.name,
+        answer_type=question.answer_type,
+        is_required=question.is_required,
+        help_text=question.help_text,
+        example=question.example,
+        options_snapshot=options,
+        validation_snapshot=question.validation_rules,
+        conditional_snapshot=question.conditional_rules,
+        display_order=display_order,
+        reporting_year=question.reporting_year,
+    )
+
+
+def _build_question_signature(questions):
+    payload = '|'.join(f'{q.question_code}:v{q.version}' for q in questions)
+    return hashlib.sha256(payload.encode('utf-8')).hexdigest()
+
+
+def _contact_can_access_assignment(contact, assignment):
+    return VendorAssignmentContact.objects.filter(
+        assignment=assignment, vendor_contact=contact, is_active=True
+    ).exists()
+
+
+def _response_answer_snapshot(response):
+    return {
+        'answer_text': response.answer_text,
+        'answer_number': str(response.answer_number) if response.answer_number is not None else None,
+        'answer_date': response.answer_date.isoformat() if response.answer_date else None,
+        'answer_boolean': response.answer_boolean,
+        'answer_json': response.answer_json,
+    }
+
+
+# -----------------------------------------------------------------------------
+# Dashboard / vendor directory
+# -----------------------------------------------------------------------------
+
+class VendorDashboardView(InternalAccessMixin, TemplateView):
+    template_name = 'vendor_data_collection/dashboard.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        assignments = VendorAssignment.objects.select_related('vendor')
+        context.update({
+            'total_vendors': Vendor.objects.count(),
+            'active_vendors': Vendor.objects.filter(is_active=True).count(),
+            'total_assignments': assignments.count(),
+            'pending_assignments': assignments.filter(status__in=[AssignmentStatus.ASSIGNED, AssignmentStatus.IN_PROGRESS, AssignmentStatus.OVERDUE]).count(),
+            'submitted_assignments': assignments.filter(status=AssignmentStatus.SUBMITTED).count(),
+            'overdue_assignments': assignments.filter(status=AssignmentStatus.OVERDUE).count(),
+            'recent_assignments': assignments.order_by('-created_at')[:8],
+            'recent_submissions': VendorSubmission.objects.select_related('assignment__vendor', 'submitted_by_contact')[:8],
+        })
+        return context
+
+
+class VendorListView(InternalAccessMixin, ListView):
+    model = Vendor
+    template_name = 'vendor_data_collection/vendor_list.html'
+    context_object_name = 'vendors'
+    paginate_by = 25
+
+    def get_queryset(self):
+        qs = Vendor.objects.prefetch_related('plants').annotate(contact_count=Count('contacts', distinct=True), assignment_count=Count('assignments', distinct=True))
+        search = self.request.GET.get('q', '').strip()
+        status = self.request.GET.get('status', '')
+        if search:
+            qs = qs.filter(Q(vendor_name__icontains=search) | Q(vendor_code__icontains=search) | Q(gst_number__icontains=search) | Q(city__icontains=search))
+        if status == 'active':
+            qs = qs.filter(is_active=True)
+        elif status == 'inactive':
+            qs = qs.filter(is_active=False)
+        return qs
+
+
+class VendorCreateView(InternalAccessMixin, CreateView):
+    model = Vendor
+    form_class = VendorForm
+    template_name = 'vendor_data_collection/vendor_form.html'
+    success_url = reverse_lazy('vendor_data_collection:vendor-list')
+
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        response = super().form_valid(form)
+        _record_vendor_audit(self.object, VendorAuditAction.CREATED, self.request.user)
+        messages.success(self.request, 'Vendor created successfully.')
+        return response
+
+
+class VendorUpdateView(InternalAccessMixin, UpdateView):
+    model = Vendor
+    form_class = VendorForm
+    template_name = 'vendor_data_collection/vendor_form.html'
+    success_url = reverse_lazy('vendor_data_collection:vendor-list')
+
+    def form_valid(self, form):
+        old = {'vendor_name': self.get_object().vendor_name, 'is_active': self.get_object().is_active}
+        response = super().form_valid(form)
+        _record_vendor_audit(self.object, VendorAuditAction.UPDATED, self.request.user, old=old, new={'vendor_name': self.object.vendor_name, 'is_active': self.object.is_active})
+        messages.success(self.request, 'Vendor updated successfully.')
+        return response
+
+
+class VendorDetailView(InternalAccessMixin, DetailView):
+    model = Vendor
+    template_name = 'vendor_data_collection/vendor_detail.html'
+    context_object_name = 'vendor'
+
+    def get_queryset(self):
+        return Vendor.objects.prefetch_related('contacts', 'assignments', 'plants')
+
+
+class VendorContactCreateView(InternalAccessMixin, CreateView):
+    model = VendorContact
+    form_class = VendorContactForm
+    template_name = 'vendor_data_collection/contact_form.html'
+
+    def dispatch(self, request, *args, **kwargs):
+        self.vendor = get_object_or_404(Vendor, pk=kwargs['vendor_pk'])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['vendor'] = self.vendor
+        return kwargs
+
+    def form_valid(self, form):
+        form.instance.vendor = self.vendor
+        response = super().form_valid(form)
+        _record_vendor_audit(self.vendor, VendorAuditAction.CONTACT_ADDED, self.request.user, contact=self.object)
+        messages.success(self.request, 'Vendor contact added.')
+        return response
+
+    def get_success_url(self):
+        return reverse('vendor_data_collection:vendor-detail', kwargs={'pk': self.vendor.pk})
+
+
+class VendorContactUpdateView(InternalAccessMixin, UpdateView):
+    model = VendorContact
+    form_class = VendorContactForm
+    template_name = 'vendor_data_collection/contact_form.html'
+
+    def get_queryset(self):
+        return VendorContact.objects.select_related('vendor')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        _record_vendor_audit(self.object.vendor, VendorAuditAction.CONTACT_UPDATED, self.request.user, contact=self.object)
+        messages.success(self.request, 'Vendor contact updated.')
+        return response
+
+    def get_success_url(self):
+        return reverse('vendor_data_collection:vendor-detail', kwargs={'pk': self.object.vendor_id})
+
+
+class VendorContactOptionsView(InternalAccessMixin, View):
+    def get(self, request, *args, **kwargs):
+        vendor = get_object_or_404(Vendor, pk=request.GET.get('vendor'), is_active=True)
+        contacts = VendorContact.objects.filter(
+            vendor=vendor,
+            is_active=True,
+        ).order_by('-is_primary', 'full_name').values(
+            'id', 'full_name', 'email', 'is_primary', 'designation', 'department'
+        )
+        return JsonResponse({'contacts': list(contacts)})
+
+
+# -----------------------------------------------------------------------------
+# Question library and question sets
+# -----------------------------------------------------------------------------
+
+class QuestionCategoryListView(InternalAccessMixin, ListView):
+    model = VendorQuestionCategory
+    template_name = 'vendor_data_collection/category_list.html'
+    context_object_name = 'categories'
+
+
+class QuestionCategoryCreateView(InternalAccessMixin, CreateView):
+    model = VendorQuestionCategory
+    form_class = VendorQuestionCategoryForm
+    template_name = 'vendor_data_collection/category_form.html'
+    success_url = reverse_lazy('vendor_data_collection:category-list')
+
+
+class QuestionCategoryUpdateView(InternalAccessMixin, UpdateView):
+    model = VendorQuestionCategory
+    form_class = VendorQuestionCategoryForm
+    template_name = 'vendor_data_collection/category_form.html'
+    success_url = reverse_lazy('vendor_data_collection:category-list')
+
+
+class QuestionListView(InternalAccessMixin, ListView):
+    model = VendorQuestion
+    template_name = 'vendor_data_collection/question_list.html'
+    context_object_name = 'questions'
+    paginate_by = 30
+
+    def get_queryset(self):
+        qs = VendorQuestion.objects.select_related('category')
+        search = self.request.GET.get('q', '').strip()
+        category = self.request.GET.get('category')
+        answer_type = self.request.GET.get('answer_type')
+        if search:
+            qs = qs.filter(Q(question_code__icontains=search) | Q(question_text__icontains=search))
+        if category:
+            qs = qs.filter(category_id=category)
+        if answer_type:
+            qs = qs.filter(answer_type=answer_type)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['categories'] = VendorQuestionCategory.objects.filter(is_active=True)
+        context['answer_types'] = AnswerType.choices
+        return context
+
+
+class QuestionCreateView(InternalAccessMixin, CreateView):
+    model = VendorQuestion
+    form_class = VendorQuestionForm
+    template_name = 'vendor_data_collection/question_form.html'
+    success_url = reverse_lazy('vendor_data_collection:question-list')
+
+    def post(self, request, *args, **kwargs):
+        self.object = None
+        form = self.get_form()
+        if form.is_valid():
+            self.object = form.save(commit=False)
+            self.object.created_by = request.user
+            self.object.save()
+            messages.success(request, 'Question created successfully.')
+            return redirect(self.get_success_url())
+        return self.form_invalid(form)
+
+
+class QuestionUpdateView(InternalAccessMixin, UpdateView):
+    model = VendorQuestion
+    form_class = VendorQuestionForm
+    template_name = 'vendor_data_collection/question_form.html'
+    success_url = reverse_lazy('vendor_data_collection:question-list')
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        form = self.get_form()
+        if form.is_valid():
+            self.object = form.save()
+            messages.success(request, 'Question updated. Existing assignment snapshots remain unchanged.')
+            return redirect(self.get_success_url())
+        return self.form_invalid(form)
+
+
+class QuestionSetListView(InternalAccessMixin, ListView):
+    model = VendorQuestionSet
+    template_name = 'vendor_data_collection/question_set_list.html'
+    context_object_name = 'question_sets'
+
+
+class QuestionSetCreateView(InternalAccessMixin, CreateView):
+    model = VendorQuestionSet
+    form_class = VendorQuestionSetForm
+    template_name = 'vendor_data_collection/question_set_form.html'
+    success_url = reverse_lazy('vendor_data_collection:question-set-list')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['item_formset'] = kwargs.get('item_formset') or VendorQuestionSetItemFormSet()
+        context['question_categories'] = VendorQuestionCategory.objects.filter(is_active=True)
+        context['bulk_questions'] = VendorQuestion.objects.filter(
+            is_active=True,
+            category__is_active=True,
+        ).select_related('category').order_by(
+            'category__display_order', 'category__name', 'display_order', 'question_code'
+        )
+        return context
+
+    def post(self, request, *args, **kwargs):
+        self.object = None
+        form = self.get_form()
+        item_formset = VendorQuestionSetItemFormSet(request.POST)
+        if form.is_valid() and item_formset.is_valid():
+            with transaction.atomic():
+                obj = form.save(commit=False)
+                obj.created_by = request.user
+                obj.save()
+                self.object = obj
+                item_formset.instance = obj
+                item_formset.save()
+            messages.success(request, 'Question set created.')
+            return redirect(self.get_success_url())
+        return self.render_to_response(self.get_context_data(form=form, item_formset=item_formset))
+
+
+class QuestionSetUpdateView(InternalAccessMixin, UpdateView):
+    model = VendorQuestionSet
+    form_class = VendorQuestionSetForm
+    template_name = 'vendor_data_collection/question_set_form.html'
+    success_url = reverse_lazy('vendor_data_collection:question-set-list')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['item_formset'] = kwargs.get('item_formset') or VendorQuestionSetItemFormSet(instance=self.object)
+        context['question_categories'] = VendorQuestionCategory.objects.filter(is_active=True)
+        context['bulk_questions'] = VendorQuestion.objects.filter(
+            is_active=True,
+            category__is_active=True,
+        ).select_related('category').order_by(
+            'category__display_order', 'category__name', 'display_order', 'question_code'
+        )
+        return context
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        form = self.get_form()
+        item_formset = VendorQuestionSetItemFormSet(request.POST, instance=self.object)
+        if form.is_valid() and item_formset.is_valid():
+            with transaction.atomic():
+                form.save()
+                item_formset.save()
+            messages.success(request, 'Question set updated.')
+            return redirect(self.get_success_url())
+        return self.render_to_response(self.get_context_data(form=form, item_formset=item_formset))
+
+
+# -----------------------------------------------------------------------------
+# Assignments / assignment wizard
+# -----------------------------------------------------------------------------
+
+class AssignmentListView(InternalAccessMixin, ListView):
+    model = VendorAssignment
+    template_name = 'vendor_data_collection/assignment_list.html'
+    context_object_name = 'assignments'
+    paginate_by = 25
+
+    def get_queryset(self):
+        qs = VendorAssignment.objects.select_related('vendor', 'assigned_by', 'question_set').prefetch_related('plants')
+        search = self.request.GET.get('q', '').strip()
+        status = self.request.GET.get('status', '')
+        year = self.request.GET.get('year', '')
+        if search:
+            qs = qs.filter(Q(assignment_code__icontains=search) | Q(title__icontains=search) | Q(vendor__vendor_name__icontains=search))
+        if status:
+            qs = qs.filter(status=status)
+        if year:
+            qs = qs.filter(reporting_year=year)
+        return qs
+
+
+class AssignmentCreateView(InternalAccessMixin, CreateView):
+    model = VendorAssignment
+    form_class = VendorAssignmentForm
+    template_name = 'vendor_data_collection/assignment_form.html'
+
+    def form_valid(self, form):
+        try:
+            with transaction.atomic():
+                assignment = form.save(commit=False)
+                assignment.assigned_by = self.request.user
+                assignment.status = AssignmentStatus.ASSIGNED
+                questions = list(form.cleaned_data['question_set'].items.select_related('question__category').filter(question__is_active=True).order_by('display_order', 'id')) if form.cleaned_data.get('question_set') else []
+                if not questions:
+                    form.add_error('question_set', 'Select a question set containing at least one active question.')
+                    raise ValidationError('A non-empty question set is required.')
+                source_questions = [item.question for item in questions]
+                assignment.question_set_signature = _build_question_signature(source_questions)
+                assignment.save()
+                form.save_m2m()
+                for index, question in enumerate(source_questions, start=1):
+                    _snapshot_question(question, assignment, index)
+                contact_ids = self.request.POST.getlist('contacts')
+                contacts = VendorContact.objects.filter(vendor=assignment.vendor, is_active=True, pk__in=contact_ids)
+                if not contacts.exists():
+                    contacts = VendorContact.objects.filter(vendor=assignment.vendor, is_active=True, is_primary=True)
+                if not contacts.exists():
+                    contacts = VendorContact.objects.filter(vendor=assignment.vendor, is_active=True)[:1]
+                for index, contact in enumerate(contacts):
+                    VendorAssignmentContact.objects.create(
+                        assignment=assignment, vendor_contact=contact,
+                        is_primary_coordinator=(index == 0),
+                    )
+                _record_assignment_audit(assignment, AssignmentAuditAction.CREATED, self.request.user, new={'status': assignment.status, 'question_count': len(source_questions)})
+            self.object = assignment
+            messages.success(self.request, 'Assignment created and question snapshots generated.')
+            return redirect(self.get_success_url())
+        except ValidationError:
+            return self.form_invalid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        vendor_id = self.request.POST.get('vendor') or self.request.GET.get('vendor')
+        context['available_contacts'] = VendorContact.objects.filter(vendor_id=vendor_id, is_active=True) if vendor_id else VendorContact.objects.none()
+        context['selected_contact_ids'] = {
+            int(contact_id)
+            for contact_id in self.request.POST.getlist('contacts')
+            if contact_id.isdigit()
+        }
+        return context
+
+    def get_success_url(self):
+        return reverse('vendor_data_collection:assignment-detail', kwargs={'pk': self.object.pk})
+
+
+class AssignmentUpdateView(InternalAccessMixin, UpdateView):
+    model = VendorAssignment
+    form_class = VendorAssignmentDetailsForm
+    template_name = 'vendor_data_collection/assignment_edit_form.html'
+    context_object_name = 'assignment'
+
+    def get_queryset(self):
+        return VendorAssignment.objects.select_related('vendor').prefetch_related('plants')
+
+    def form_valid(self, form):
+        assignment = self.object
+        old_values = self._details_snapshot(assignment)
+        old_due_at = assignment.due_at
+
+        with transaction.atomic():
+            assignment = form.save(commit=False)
+            if assignment.due_at != old_due_at:
+                assignment.refresh_status_from_dates(save=False)
+            assignment.save()
+            form.save_m2m()
+            new_values = self._details_snapshot(assignment)
+            if old_values != new_values:
+                _record_assignment_audit(
+                    assignment,
+                    AssignmentAuditAction.UPDATED,
+                    self.request.user,
+                    old=old_values,
+                    new=new_values,
+                )
+
+        self.object = assignment
+        messages.success(self.request, 'Assignment details updated.')
+        return redirect(self.get_success_url())
+
+    @staticmethod
+    def _details_snapshot(assignment):
+        return {
+            'title': assignment.title,
+            'purpose': assignment.purpose,
+            'reporting_year': assignment.reporting_year,
+            'reporting_period_type': assignment.reporting_period_type,
+            'reporting_period_label': assignment.reporting_period_label,
+            'period_start': assignment.period_start.isoformat() if assignment.period_start else None,
+            'period_end': assignment.period_end.isoformat() if assignment.period_end else None,
+            'plants': sorted(assignment.plants.values_list('pk', flat=True)),
+            'due_at': assignment.due_at.isoformat(),
+            'instructions': assignment.instructions,
+            'allow_shared_access': assignment.allow_shared_access,
+        }
+
+    def get_success_url(self):
+        return reverse('vendor_data_collection:assignment-detail', kwargs={'pk': self.object.pk})
+
+
+class AssignmentDetailView(InternalAccessMixin, DetailView):
+    model = VendorAssignment
+    template_name = 'vendor_data_collection/assignment_detail.html'
+    context_object_name = 'assignment'
+
+    def get_queryset(self):
+        return VendorAssignment.objects.select_related('vendor', 'assigned_by', 'question_set').prefetch_related('contacts__vendor_contact', 'assigned_questions', 'responses', 'audit_logs')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        assignment = self.object
+        context['response_count'] = assignment.responses.count()
+        context['answered_count'] = assignment.responses.filter(is_draft=False).count()
+        context['question_count'] = assignment.assigned_questions.count()
+        return context
+
+
+class AssignmentReopenView(InternalAccessMixin, FormView):
+    form_class = AssignmentReasonForm
+    template_name = 'vendor_data_collection/action_form.html'
+    title = 'Reopen assignment'
+    submit_label = 'Reopen assignment'
+
+    def dispatch(self, request, *args, **kwargs):
+        self.assignment = get_object_or_404(VendorAssignment, pk=kwargs['pk'])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request, *args, **kwargs):
+        if self.assignment.status not in [
+            AssignmentStatus.SUBMITTED,
+            AssignmentStatus.CLOSED,
+            AssignmentStatus.CANCELLED,
+        ]:
+            messages.error(request, 'Only completed or cancelled assignments can be reopened.')
+            return redirect('vendor_data_collection:assignment-detail', pk=self.assignment.pk)
+        return super().get(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        assignment = self.assignment
+        old = assignment.status
+        if old not in [AssignmentStatus.SUBMITTED, AssignmentStatus.CLOSED, AssignmentStatus.CANCELLED]:
+            messages.error(self.request, 'Only completed or cancelled assignments can be reopened.')
+            return redirect('vendor_data_collection:assignment-detail', pk=assignment.pk)
+        assignment.status = AssignmentStatus.IN_PROGRESS
+        assignment.submitted_at = None
+        assignment.closed_at = None
+        assignment.cancelled_at = None
+        assignment.save(update_fields=['status', 'submitted_at', 'closed_at', 'cancelled_at', 'updated_at'])
+        VendorSubmission.objects.filter(assignment=assignment, status=SubmissionStatus.SUBMITTED).update(status=SubmissionStatus.SUPERSEDED)
+        _record_assignment_audit(assignment, AssignmentAuditAction.REOPENED, self.request.user, old={'status': old}, new={'status': assignment.status}, reason=form.cleaned_data['reason'])
+        messages.success(self.request, 'Assignment reopened.')
+        return redirect('vendor_data_collection:assignment-detail', pk=assignment.pk)
+
+    def get_success_url(self):
+        return reverse('vendor_data_collection:assignment-detail', kwargs={'pk': self.assignment.pk})
+
+
+class AssignmentExtendDueDateView(InternalAccessMixin, FormView):
+    form_class = ExtendAssignmentDueDateForm
+    template_name = 'vendor_data_collection/action_form.html'
+    title = 'Extend due date'
+    submit_label = 'Extend due date'
+
+    def dispatch(self, request, *args, **kwargs):
+        self.assignment = get_object_or_404(VendorAssignment, pk=kwargs['pk'])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['assignment'] = self.assignment
+        return kwargs
+
+    def form_valid(self, form):
+        old_due = self.assignment.due_at.isoformat()
+        self.assignment.due_at = form.cleaned_data['new_due_at']
+        self.assignment.refresh_status_from_dates(save=False)
+        self.assignment.save(update_fields=['due_at', 'status', 'updated_at'])
+        _record_assignment_audit(self.assignment, AssignmentAuditAction.DUE_DATE_EXTENDED, self.request.user, old={'due_at': old_due}, new={'due_at': self.assignment.due_at.isoformat()}, reason=form.cleaned_data['reason'])
+        messages.success(self.request, 'Assignment due date extended.')
+        return redirect('vendor_data_collection:assignment-detail', pk=self.assignment.pk)
+
+
+class AssignmentCancelView(InternalAccessMixin, FormView):
+    form_class = AssignmentReasonForm
+    template_name = 'vendor_data_collection/action_form.html'
+    title = 'Cancel assignment'
+    submit_label = 'Cancel assignment'
+
+    def dispatch(self, request, *args, **kwargs):
+        self.assignment = get_object_or_404(VendorAssignment, pk=kwargs['pk'])
+        return super().dispatch(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        old = self.assignment.status
+        self.assignment.status = AssignmentStatus.CANCELLED
+        self.assignment.cancelled_at = timezone.now()
+        self.assignment.save(update_fields=['status', 'cancelled_at', 'updated_at'])
+        _record_assignment_audit(self.assignment, AssignmentAuditAction.CANCELLED, self.request.user, old={'status': old}, new={'status': self.assignment.status}, reason=form.cleaned_data['reason'])
+        messages.success(self.request, 'Assignment cancelled.')
+        return redirect('vendor_data_collection:assignment-detail', pk=self.assignment.pk)
+
+
+# -----------------------------------------------------------------------------
+# Submitted data / response details / evidence
+# -----------------------------------------------------------------------------
+
+class SubmittedDataListView(InternalAccessMixin, ListView):
+    model = VendorSubmission
+    template_name = 'vendor_data_collection/submitted_data_list.html'
+    context_object_name = 'submissions'
+    paginate_by = 30
+
+    def get_queryset(self):
+        qs = VendorSubmission.objects.select_related('assignment__vendor', 'submitted_by_contact', 'submitted_by_user').prefetch_related('assignment__assigned_questions__response')
+        search = self.request.GET.get('q', '').strip()
+        year = self.request.GET.get('year', '')
+        if search:
+            qs = qs.filter(Q(assignment__vendor__vendor_name__icontains=search) | Q(assignment__assignment_code__icontains=search) | Q(confirmation_id__icontains=search))
+        if year:
+            qs = qs.filter(assignment__reporting_year=year)
+        return qs
+
+
+class SubmittedAssignmentDetailView(InternalAccessMixin, DetailView):
+    model = VendorAssignment
+    template_name = 'vendor_data_collection/submitted_data_detail.html'
+    context_object_name = 'assignment'
+
+    def get_queryset(self):
+        return VendorAssignment.objects.filter(status__in=[AssignmentStatus.SUBMITTED, AssignmentStatus.CLOSED]).select_related('vendor').prefetch_related('assigned_questions__response__evidence', 'assigned_questions__responsibilities')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['submission_records'] = self.object.submission_records.all()
+        return context
+
+
+class ResponseHistoryView(InternalAccessMixin, DetailView):
+    model = VendorResponse
+    template_name = 'vendor_data_collection/response_history.html'
+    context_object_name = 'response'
+
+    def get_queryset(self):
+        return VendorResponse.objects.select_related('assignment', 'assignment_question').prefetch_related('history__vendor_contact', 'history__user', 'evidence')
+
+
+class EvidenceDownloadView(InternalAccessMixin, View):
+    def get(self, request, pk):
+        evidence = get_object_or_404(VendorResponseEvidence, pk=pk, is_active=True)
+        if not evidence.file:
+            raise PermissionDenied
+        response = HttpResponse(evidence.file.open('rb').read(), content_type='application/octet-stream')
+        response['Content-Disposition'] = f'attachment; filename="{evidence.original_filename}"'
+        return response
+
+
+class SubmittedDataCSVView(InternalAccessMixin, View):
+    """Basic CSV export; use openpyxl/pandas if XLSX is required."""
+    def get(self, request, *args, **kwargs):
+        import csv
+        from io import StringIO
+        output = StringIO()
+        writer = csv.writer(output)
+        writer.writerow(['Vendor', 'Assignment', 'Reporting Year', 'Question Code', 'Question', 'Answer', 'Submitted At', 'Confirmation ID'])
+        qs = VendorAssignment.objects.filter(status__in=[AssignmentStatus.SUBMITTED, AssignmentStatus.CLOSED]).select_related('vendor').prefetch_related('assigned_questions__response', 'submission_records')
+        for assignment in qs:
+            latest = assignment.submission_records.filter(status=SubmissionStatus.SUBMITTED).first()
+            for question in assignment.assigned_questions.all():
+                response = getattr(question, 'response', None)
+                answer = ''
+                if response:
+                    answer = response.get_answer_value()
+                    if isinstance(answer, (dict, list)):
+                        answer = json.dumps(answer, ensure_ascii=False)
+                writer.writerow([assignment.vendor.vendor_name, assignment.assignment_code, assignment.reporting_year, question.question_code, question.question_text, answer, latest.submitted_at.isoformat() if latest else '', latest.confirmation_id if latest else ''])
+        result = HttpResponse(output.getvalue(), content_type='text/csv; charset=utf-8')
+        result['Content-Disposition'] = 'attachment; filename="vendor-submitted-data.csv"'
+        return result
+
+
+# -----------------------------------------------------------------------------
+# Vendor portal
+# -----------------------------------------------------------------------------
+
+class VendorPortalDashboardView(VendorPortalAccessMixin, ListView):
+    template_name = 'vendor_data_collection/portal/dashboard.html'
+    context_object_name = 'assignments'
+
+    def get_queryset(self):
+        return VendorAssignment.objects.filter(
+            vendor=self.vendor_contact.vendor,
+            contacts__vendor_contact=self.vendor_contact,
+            contacts__is_active=True,
+        ).exclude(status=AssignmentStatus.CANCELLED).distinct().prefetch_related('assigned_questions')
+
+
+class VendorPortalAssignmentDetailView(VendorPortalAccessMixin, DetailView):
+    model = VendorAssignment
+    template_name = 'vendor_data_collection/portal/assignment_detail.html'
+    context_object_name = 'assignment'
+
+    def get_queryset(self):
+        return VendorAssignment.objects.filter(
+            vendor=self.vendor_contact.vendor,
+            contacts__vendor_contact=self.vendor_contact,
+            contacts__is_active=True,
+        ).distinct().prefetch_related('assigned_questions__response', 'assigned_questions__responsibilities')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['can_submit'] = self.vendor_contact.can_submit_assignment and VendorAssignmentContact.objects.filter(assignment=self.object, vendor_contact=self.vendor_contact, is_active=True, can_submit=True).exists()
+        return context
+
+
+class VendorPortalResponseUpdateView(VendorPortalAccessMixin, View):
+    """Save a draft answer for a question assigned to the logged-in contact."""
+    http_method_names = ['post']
+
+    def post(self, request, assignment_pk, question_pk):
+        assignment = get_object_or_404(VendorAssignment, pk=assignment_pk, vendor=self.vendor_contact.vendor)
+        link = get_object_or_404(VendorAssignmentContact, assignment=assignment, vendor_contact=self.vendor_contact, is_active=True, can_edit=True)
+        if not self.vendor_contact.can_fill_data or not assignment.is_editable_by_vendor:
+            raise PermissionDenied('This assignment is not open for editing.')
+        question = get_object_or_404(VendorAssignmentQuestion, pk=question_pk, assignment=assignment)
+        if not assignment.allow_shared_access and not question.responsibilities.filter(vendor_contact=self.vendor_contact, is_active=True).exists():
+            raise PermissionDenied('You are not assigned to this question.')
+
+        response, _ = VendorResponse.objects.get_or_create(assignment=assignment, assignment_question=question)
+        form = VendorResponseForm(request.POST, instance=response, assignment_question=question)
+        if not form.is_valid():
+            messages.error(request, 'Please correct the answer and try again.')
+            return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
+
+        previous = _response_answer_snapshot(response)
+        response = form.save(commit=False)
+        now = timezone.now()
+        response.last_updated_by = request.user
+        response.last_updated_contact = self.vendor_contact
+        response.last_answered_at = now
+        response.last_saved_at = now
+        if response.first_answered_at is None and response.is_answered:
+            response.first_answered_by = request.user
+            response.first_answered_contact = self.vendor_contact
+            response.first_answered_at = now
+        response.is_draft = True
+        response.full_clean()
+        response.save()
+        VendorResponseHistory.objects.create(
+            response=response, assignment=assignment, vendor_contact=self.vendor_contact,
+            user=request.user, action=ResponseAction.DRAFT_SAVED,
+            previous_answer=previous, new_answer=_response_answer_snapshot(response),
+            change_summary='Vendor saved a draft answer.',
+        )
+        if assignment.first_started_at is None:
+            assignment.first_started_at = now
+        assignment.last_activity_at = now
+        assignment.status = AssignmentStatus.IN_PROGRESS
+        assignment.save(update_fields=['first_started_at', 'last_activity_at', 'status', 'updated_at'])
+        messages.success(request, 'Answer saved.')
+        return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
+
+
+class VendorPortalEvidenceUploadView(VendorPortalAccessMixin, View):
+    http_method_names = ['post']
+
+    def post(self, request, assignment_pk, question_pk):
+        assignment = get_object_or_404(VendorAssignment, pk=assignment_pk, vendor=self.vendor_contact.vendor)
+        get_object_or_404(VendorAssignmentContact, assignment=assignment, vendor_contact=self.vendor_contact, is_active=True, can_edit=True)
+        if not self.vendor_contact.can_fill_data or not assignment.is_editable_by_vendor:
+            raise PermissionDenied
+        question = get_object_or_404(VendorAssignmentQuestion, pk=question_pk, assignment=assignment)
+        response, _ = VendorResponse.objects.get_or_create(assignment=assignment, assignment_question=question)
+        form = VendorResponseEvidenceForm(request.POST, request.FILES)
+        if form.is_valid():
+            evidence = form.save(commit=False)
+            evidence.response = response
+            evidence.original_filename = request.FILES['file'].name
+            evidence.file_size = request.FILES['file'].size
+            evidence.uploaded_by = request.user
+            evidence.uploaded_contact = self.vendor_contact
+            evidence.save()
+            VendorResponseHistory.objects.create(
+                response=response, assignment=assignment, vendor_contact=self.vendor_contact,
+                user=request.user, action=ResponseAction.EVIDENCE_UPLOADED,
+                change_summary=f'Uploaded evidence: {evidence.original_filename}',
+            )
+            messages.success(request, 'Evidence uploaded.')
+        else:
+            messages.error(request, 'Evidence could not be uploaded. Check the file type and size.')
+        return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
+
+
+class VendorPortalSubmitAssignmentView(VendorPortalAccessMixin, View):
+    http_method_names = ['post']
+
+    @transaction.atomic
+    def post(self, request, pk):
+        assignment = get_object_or_404(VendorAssignment.objects.select_for_update(), pk=pk, vendor=self.vendor_contact.vendor)
+        link = get_object_or_404(VendorAssignmentContact, assignment=assignment, vendor_contact=self.vendor_contact, is_active=True, can_submit=True)
+        if not self.vendor_contact.can_submit_assignment or not assignment.is_editable_by_vendor:
+            raise PermissionDenied('This assignment cannot be submitted.')
+        questions = list(assignment.assigned_questions.all())
+        responses = {r.assignment_question_id: r for r in VendorResponse.objects.filter(assignment=assignment)}
+        missing = [q for q in questions if q.is_required and (q.id not in responses or not responses[q.id].is_answered)]
+        if missing:
+            messages.error(request, f'{len(missing)} required question(s) still need an answer.')
+            return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
+        now = timezone.now()
+        for response in responses.values():
+            response.is_draft = False
+            response.submitted_by = request.user
+            response.submitted_contact = self.vendor_contact
+            response.submitted_at = now
+            response.save(update_fields=['is_draft', 'submitted_by', 'submitted_contact', 'submitted_at', 'updated_at'])
+            VendorResponseHistory.objects.create(
+                response=response, assignment=assignment, vendor_contact=self.vendor_contact,
+                user=request.user, action=ResponseAction.SUBMITTED,
+                new_answer=_response_answer_snapshot(response),
+                change_summary='Answer included in assignment submission.',
+            )
+        assignment.status = AssignmentStatus.SUBMITTED
+        assignment.submitted_at = now
+        assignment.last_activity_at = now
+        assignment.save(update_fields=['status', 'submitted_at', 'last_activity_at', 'updated_at'])
+        VendorSubmission.objects.filter(assignment=assignment, status=SubmissionStatus.SUBMITTED).update(status=SubmissionStatus.SUPERSEDED)
+        submission = VendorSubmission.objects.create(
+            assignment=assignment,
+            confirmation_id=f'VDS-{uuid.uuid4().hex[:12].upper()}',
+            submitted_by_user=request.user,
+            submitted_by_contact=self.vendor_contact,
+            submitted_at=now,
+            status=SubmissionStatus.SUBMITTED,
+            total_questions=len(questions),
+            answered_questions=sum(1 for r in responses.values() if r.is_answered),
+            submission_snapshot={'contact': self.vendor_contact.full_name},
+            ip_address=self.request.META.get('REMOTE_ADDR'),
+        )
+        _record_assignment_audit(assignment, AssignmentAuditAction.SUBMITTED, request.user, new={'confirmation_id': submission.confirmation_id})
+        messages.success(request, f'Submission received. Confirmation ID: {submission.confirmation_id}')
+        return redirect('vendor_data_collection:portal-dashboard')
+
+
+class VendorPortalSubmissionCompleteView(VendorPortalAccessMixin, DetailView):
+    model = VendorSubmission
+    template_name = 'vendor_data_collection/portal/submission_complete.html'
+    context_object_name = 'submission'
+
+    def get_queryset(self):
+        return VendorSubmission.objects.filter(assignment__vendor=self.vendor_contact.vendor, submitted_by_contact=self.vendor_contact).select_related('assignment')
+
+
+# -----------------------------------------------------------------------------
+# Print view
+# -----------------------------------------------------------------------------
+
+class AssignmentPrintView(InternalAccessMixin, DetailView):
+    model = VendorAssignment
+    template_name = 'vendor_data_collection/print_assignment.html'
+    context_object_name = 'assignment'
+
+    def get_queryset(self):
+        return VendorAssignment.objects.select_related('vendor').prefetch_related('assigned_questions__response__evidence')

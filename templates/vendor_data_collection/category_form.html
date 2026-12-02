@@ -1,0 +1,512 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}
+    {% if object %}Edit{% else %}Add{% endif %} Category | BRSR
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-category {
+    --vc-primary: #2563eb;
+    --vc-primary-dark: #1d4ed8;
+    --vc-primary-soft: #eaf1ff;
+    --vc-text: #1a2233;
+    --vc-heading: #0f172a;
+    --vc-muted: #6b7385;
+    --vc-border: #e6e9f0;
+    --vc-border-strong: #d8dfeb;
+    --vc-surface: #ffffff;
+    --vc-background: #f4f6fb;
+    --vc-danger: #b42318;
+    --vc-danger-bg: #fef2f2;
+    --vc-danger-border: #fecaca;
+    --vc-success: #15803d;
+    --vc-success-bg: #e3f6ea;
+
+    color: var(--vc-text);
+    background: var(--vc-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-category *, .vdc-category *::before, .vdc-category *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-category .vdc-kicker {
+    font-size: 11px;
+    color: var(--vc-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-category .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-category .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vc-heading);
+}
+.vdc-category .page-head .muted {
+    color: var(--vc-muted);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+/* ---------- Layout ---------- */
+.vdc-category .form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 22px;
+    align-items: start;
+}
+.vdc-category .news-card {
+    background: var(--vc-surface);
+    border: 1px solid var(--vc-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+    overflow: hidden;
+}
+.vdc-category .form-section {
+    padding: 27px 30px;
+    border-bottom: 1px solid #edf0f4;
+}
+.vdc-category .form-section:last-of-type { border-bottom: 0; }
+
+.vdc-category .form-section-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    margin-bottom: 23px;
+}
+.vdc-category .step-number {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--vc-primary-soft);
+    color: var(--vc-primary-dark);
+    font-size: 14px;
+    font-weight: 750;
+}
+.vdc-category .form-section-title h2 {
+    margin: 1px 0 5px;
+    color: var(--vc-heading);
+    font-size: 16px;
+    line-height: 1.35;
+    font-weight: 700;
+}
+.vdc-category .form-section-title p {
+    margin: 0;
+    color: var(--vc-muted);
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+
+/* ---------- Fields ---------- */
+.vdc-category .field-label {
+    display: block;
+    margin: 0 0 8px;
+    color: #344256;
+    font-size: 12.5px;
+    font-weight: 650;
+}
+.vdc-category .field-label .required { color: var(--vc-danger); }
+.vdc-category .field-help {
+    margin-top: 7px;
+    color: var(--vc-muted);
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+
+.vdc-category .form-control,
+.vdc-category .form-select,
+.vdc-category select,
+.vdc-category input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.vdc-category textarea {
+    width: 100%;
+    min-height: 43px;
+    padding: 10px 12px;
+    border: 1px solid var(--vc-border-strong);
+    border-radius: 8px;
+    background: #fff;
+    color: #344256;
+    font-size: 13px;
+    box-shadow: none;
+    transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.vdc-category textarea { min-height: 110px; resize: vertical; }
+
+.vdc-category input:focus,
+.vdc-category select:focus,
+.vdc-category textarea:focus {
+    border-color: var(--vc-primary) !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12) !important;
+}
+
+.vdc-category input[type="checkbox"],
+.vdc-category input[type="radio"] {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--vc-primary);
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.vdc-category .has-error input,
+.vdc-category .has-error select,
+.vdc-category .has-error textarea {
+    border-color: var(--vc-danger) !important;
+}
+
+.vdc-category .field-errors,
+.vdc-category .errorlist {
+    margin: 6px 0 0;
+    padding: 0;
+    color: var(--vc-danger);
+    font-size: 11.5px;
+    list-style: none;
+}
+.vdc-category .errorlist li { margin-bottom: 2px; }
+
+.vdc-category .alert-danger {
+    border: 1px solid var(--vc-danger-border);
+    background: var(--vc-danger-bg);
+    color: var(--vc-danger);
+    border-radius: 10px;
+    font-size: 13px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+}
+.vdc-category .alert-danger ul { margin: 0; padding-left: 18px; }
+
+/* ---------- Checkbox panel (Improved UI) ---------- */
+.vdc-category .check-panel {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--vc-border);
+    border-radius: 10px;
+    background: #fbfcfe;
+    transition: border-color .18s ease, background .18s ease;
+    height: 100%;
+}
+.vdc-category .check-panel:hover {
+    border-color: #b8cef2;
+    background: #f6f9ff;
+}
+.vdc-category .check-panel > div:first-child {
+    padding-top: 1px;
+    line-height: 1;
+}
+.vdc-category .check-panel label {
+    margin: 0;
+    color: #344256;
+    font-size: 12.5px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+/* ---------- Actions ---------- */
+.vdc-category .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 19px 30px;
+    border-top: 1px solid #edf0f4;
+    background: #fbfcfe;
+}
+.vdc-category .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .18s ease;
+    white-space: nowrap;
+}
+.vdc-category .news-btn-outline {
+    border-color: var(--vc-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-category .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vc-heading);
+}
+.vdc-category .news-btn-primary {
+    border-color: var(--vc-primary);
+    background: var(--vc-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-category .news-btn-primary:hover {
+    border-color: var(--vc-primary-dark);
+    background: var(--vc-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+.vdc-category .news-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Sidebar ---------- */
+.vdc-category .form-layout > aside { position: sticky; top: 18px; }
+.vdc-category .news-card-head {
+    padding: 17px 19px;
+    border-bottom: 1px solid #edf0f4;
+    background: #fff;
+}
+.vdc-category .news-card-head h2 {
+    margin: 0;
+    color: #2c3a4d;
+    font-size: 14px;
+    font-weight: 700;
+}
+.vdc-category .news-card-body { padding: 18px 19px; }
+
+.vdc-category .status-note {
+    display: flex;
+    gap: 9px;
+    padding: 11px;
+    border-radius: 9px;
+    background: var(--vc-primary-soft);
+    color: #1e3a8a;
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+.vdc-category .status-note i { margin-top: 2px; color: var(--vc-primary-dark); }
+.vdc-category .status-note + .status-note { margin-top: 10px; }
+
+.vdc-category .schedule-timeline {
+    position: relative;
+    padding-left: 20px;
+}
+.vdc-category .schedule-timeline::before {
+    content: "";
+    position: absolute;
+    left: 4.5px;
+    top: 7px;
+    bottom: 5px;
+    width: 1px;
+    background: #dbe5f7;
+}
+.vdc-category .schedule-step {
+    position: relative;
+    padding: 0 0 20px 0;
+}
+.vdc-category .schedule-step:last-child { padding-bottom: 0; }
+.vdc-category .schedule-step::before {
+    content: "";
+    position: absolute;
+    left: -20px;
+    top: 2px;
+    width: 10px;
+    height: 10px;
+    box-sizing: border-box;
+    border: 2px solid var(--vc-primary);
+    border-radius: 50%;
+    background: #fff;
+}
+.vdc-category .schedule-step strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #344256;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+.vdc-category .schedule-step span {
+    display: block;
+    color: var(--vc-muted);
+    font-size: 11.5px;
+    line-height: 1.5;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+    .vdc-category .form-layout {
+        grid-template-columns: minmax(0, 1fr) 275px;
+        gap: 16px;
+    }
+}
+@media (max-width: 850px) {
+    .vdc-category { padding: 16px; }
+    .vdc-category .form-layout { grid-template-columns: 1fr; }
+    .vdc-category .form-layout > aside {
+        position: static;
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 576px) {
+    .vdc-category { padding: 12px; }
+    .vdc-category .form-section { padding: 21px 17px; }
+    .vdc-category .form-actions {
+        padding: 16px 17px;
+        justify-content: stretch;
+    }
+    .vdc-category .form-actions .news-btn { flex: 1 1 100%; }
+    .vdc-category .form-layout > aside { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-category">
+    <div class="vdc-kicker">Question library</div>
+
+    <!-- Page head -->
+    <div class="page-head">
+        <div>
+            <h1>{% if object %}Edit Category{% else %}Add Category{% endif %}</h1>
+            <div class="muted">Group related questions to organize the library.</div>
+        </div>
+        <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:category-list' %}">
+            <i class="fas fa-arrow-left"></i> Back to categories
+        </a>
+    </div>
+
+    {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <form method="post" id="category-form" novalidate>
+        {% csrf_token %}
+
+        <div class="form-layout">
+            <div class="news-card">
+
+                <!-- SECTION 1: CATEGORY DETAILS -->
+                <section class="form-section">
+                    <div class="form-section-title">
+                        <span class="step-number">01</span>
+                        <div>
+                            <h2>Category details</h2>
+                            <p>Provide a name and description for this question category.</p>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        {% for field in form %}
+                            
+                            <!-- Render Boolean Fields as Check Panels -->
+                            {% if field.field.widget.input_type == 'checkbox' %}
+                                <div class="col-12 mt-4 {% if field.errors %}has-error{% endif %}">
+                                    <label class="check-panel" for="{{ field.id_for_label }}">
+                                        <div>{{ field }}</div>
+                                        <div>
+                                            <span class="field-label" style="margin-bottom:2px; display:block;">
+                                                {{ field.label }}
+                                            </span>
+                                            {% if field.help_text %}
+                                                <div class="field-help" style="margin-top:2px;">{{ field.help_text }}</div>
+                                            {% endif %}
+                                            {% if field.errors %}
+                                                <div class="field-errors">{{ field.errors }}</div>
+                                            {% endif %}
+                                        </div>
+                                    </label>
+                                </div>
+
+                            <!-- Render Text/Description Fields -->
+                            {% else %}
+                                <div class="col-md-{% if field.name == 'description' %}12{% else %}6{% endif %} {% if field.errors %}has-error{% endif %}">
+                                    <label class="field-label" for="{{ field.id_for_label }}">
+                                        {{ field.label }}{% if field.field.required %} <span class="required">*</span>{% endif %}
+                                    </label>
+                                    {{ field }}
+                                    {% if field.errors %}
+                                        <div class="field-errors">{{ field.errors }}</div>
+                                    {% endif %}
+                                    {% if field.help_text %}
+                                        <div class="field-help">{{ field.help_text }}</div>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <!-- FORM ACTIONS -->
+                <div class="form-actions">
+                    <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:category-list' %}">
+                        Cancel
+                    </a>
+                    <button class="news-btn news-btn-primary" type="submit">
+                        <i class="far fa-save"></i>
+                        {% if object %}Save changes{% else %}Create category{% endif %}
+                    </button>
+                </div>
+            </div>
+
+            <!-- RIGHT SIDEBAR -->
+            <aside class="d-flex flex-column gap-3">
+
+                <section class="news-card">
+                    <div class="news-card-head">
+                        <h2><i class="fas fa-sitemap me-2 text-primary"></i>Why categorize?</h2>
+                    </div>
+                    <div class="news-card-body">
+                        <div class="schedule-timeline">
+                            <div class="schedule-step">
+                                <strong>Organization</strong>
+                                <span>Keeps the question library navigable as it grows.</span>
+                            </div>
+                            <div class="schedule-step">
+                                <strong>Easier assignment</strong>
+                                <span>Users can assign entire categories to a vendor at once.</span>
+                            </div>
+                            <div class="schedule-step">
+                                <strong>Reporting</strong>
+                                <span>Helps filter analytics and completion stats by topic.</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="news-card">
+                    <div class="news-card-head">
+                        <h2><i class="fas fa-lightbulb me-2 text-primary"></i>Tips</h2>
+                    </div>
+                    <div class="news-card-body">
+                        <div class="status-note">
+                            <i class="fas fa-info-circle"></i>
+                            <div>
+                                Keep names short and clear — they appear as column headers in the question library.
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </aside>
+        </div>
+    </form>
+</div>
+{% endblock %}

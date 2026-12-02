@@ -1,0 +1,795 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}{{ vendor.vendor_name }} | BRSR{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-detail {
+    --vd-primary: #2563eb;
+    --vd-primary-dark: #1d4ed8;
+    --vd-primary-soft: #eaf1ff;
+    --vd-text: #1a2233;
+    --vd-heading: #0f172a;
+    --vd-muted: #6b7385;
+    --vd-border: #e6e9f0;
+    --vd-border-strong: #d8dfeb;
+    --vd-surface: #ffffff;
+    --vd-background: #f4f6fb;
+    --vd-danger: #b42318;
+    --vd-danger-bg: #fef2f2;
+    --vd-danger-border: #f3d4d0;
+    --vd-success: #15803d;
+    --vd-success-bg: #e3f6ea;
+    --vd-success-border: #d4eadb;
+
+    color: var(--vd-text);
+    background: var(--vd-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-detail *, .vdc-detail *::before, .vdc-detail *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-detail .vdc-kicker {
+    font-size: 11px;
+    color: var(--vd-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-detail .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-detail .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vd-heading);
+    line-height: 1.25;
+}
+.vdc-detail .page-head .muted {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: var(--vd-muted);
+    font-size: 13px;
+    margin-top: 6px;
+}
+.vdc-detail .page-head .muted .sep { color: #c3cad6; }
+.vdc-detail .page-head .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 2px;
+}
+
+/* ---------- Cards ---------- */
+.vdc-detail .news-card {
+    background: var(--vd-surface);
+    border: 1px solid var(--vd-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.vdc-detail .news-card-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid #edf0f4;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.vdc-detail .news-card-head h2 {
+    margin: 0;
+    color: #2c3a4d;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.vdc-detail .news-card-head h2 i { color: var(--vd-primary); }
+.vdc-detail .news-card-body { padding: 20px; }
+.vdc-detail .news-card-body.flush { padding: 0; }
+
+/* =========================================================
+   BUTTON SYSTEM — all variants, sizes, and states
+   ========================================================= */
+
+/* Base button */
+.vdc-detail .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.vdc-detail .news-btn i { font-size: 12px; }
+
+/* Primary */
+.vdc-detail .news-btn-primary {
+    border-color: var(--vd-primary);
+    background: var(--vd-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-detail .news-btn-primary:hover {
+    border-color: var(--vd-primary-dark);
+    background: var(--vd-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgba(37, 99, 235, .24);
+}
+.vdc-detail .news-btn-primary:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 5px rgba(37, 99, 235, .2);
+}
+
+/* Outline */
+.vdc-detail .news-btn-outline {
+    border-color: var(--vd-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-detail .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--vd-heading);
+    transform: translateY(-1px);
+}
+.vdc-detail .news-btn-outline:active {
+    transform: translateY(0);
+    background: #eef2f7;
+}
+
+/* Success */
+.vdc-detail .news-btn-success {
+    border-color: var(--vd-success);
+    background: var(--vd-success);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(21, 128, 61, .18);
+}
+.vdc-detail .news-btn-success:hover {
+    border-color: #0f6b33;
+    background: #0f6b33;
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgba(21, 128, 61, .24);
+}
+
+/* Danger */
+.vdc-detail .news-btn-danger {
+    border-color: var(--vd-danger);
+    background: var(--vd-danger);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(180, 35, 24, .18);
+}
+.vdc-detail .news-btn-danger:hover {
+    border-color: #9a1c13;
+    background: #9a1c13;
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgba(180, 35, 24, .24);
+}
+
+/* Danger outline (for less destructive actions) */
+.vdc-detail .news-btn-danger-outline {
+    border-color: var(--vd-danger-border);
+    background: #fff;
+    color: var(--vd-danger);
+}
+.vdc-detail .news-btn-danger-outline:hover {
+    border-color: var(--vd-danger);
+    background: var(--vd-danger-bg);
+    color: var(--vd-danger);
+    transform: translateY(-1px);
+}
+
+/* Ghost / text link */
+.vdc-detail .news-btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--vd-primary);
+    padding: 6px 8px;
+    min-height: 32px;
+}
+.vdc-detail .news-btn-ghost:hover {
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary-dark);
+}
+
+/* Sizes */
+.vdc-detail .news-btn-sm {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+    gap: 5px;
+}
+.vdc-detail .news-btn-sm i { font-size: 10.5px; }
+.vdc-detail .news-btn-lg {
+    min-height: 44px;
+    padding: 11px 20px;
+    font-size: 13px;
+}
+.vdc-detail .news-btn-icon {
+    min-height: 32px;
+    width: 32px;
+    padding: 0;
+    gap: 0;
+}
+
+/* Disabled state */
+.vdc-detail .news-btn:disabled,
+.vdc-detail .news-btn.is-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    pointer-events: none;
+    transform: none;
+    box-shadow: none;
+}
+
+/* Focus ring (accessibility) */
+.vdc-detail .news-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+.vdc-detail .news-btn-primary:focus-visible {
+    outline-color: rgba(37, 99, 235, .35);
+}
+.vdc-detail .news-btn-danger:focus-visible,
+.vdc-detail .news-btn-danger-outline:focus-visible {
+    outline-color: rgba(180, 35, 24, .3);
+}
+.vdc-detail .news-btn-success:focus-visible {
+    outline-color: rgba(21, 128, 61, .3);
+}
+
+/* Button group (for multi-button rows) */
+.vdc-detail .news-btn-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+/* =========================================================
+   Two-column layout
+   ========================================================= */
+.vdc-detail .detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    margin-bottom: 20px;
+}
+.vdc-detail .detail-layout > aside { position: sticky; top: 18px; }
+
+/* ---------- Definition list ---------- */
+.vdc-detail .dl-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 28px;
+}
+.vdc-detail .dl-item { min-width: 0; }
+.vdc-detail .dl-item .dt {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vd-muted);
+    margin-bottom: 6px;
+}
+.vdc-detail .dl-item .dd {
+    margin: 0;
+    color: var(--vd-text);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.vdc-detail .dl-item .dd.empty { color: var(--vd-muted); font-weight: 400; }
+
+/* ---------- Notes ---------- */
+.vdc-detail .notes-block {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #edf0f4;
+}
+.vdc-detail .notes-block .dt {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vd-muted);
+    margin-bottom: 8px;
+}
+.vdc-detail .notes-block .dd {
+    margin: 0;
+    white-space: pre-wrap;
+    color: var(--vd-text);
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+/* ---------- Badges ---------- */
+.vdc-detail .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 99px;
+    border: 1px solid #dcece4;
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    margin: 2px 3px 2px 0;
+}
+.vdc-detail .badge-success { border-color: var(--vd-success-border); background: var(--vd-success-bg); color: var(--vd-success); }
+.vdc-detail .badge-danger { border-color: var(--vd-danger-border); background: var(--vd-danger-bg); color: var(--vd-danger); }
+.vdc-detail .badge-muted { border-color: #e7ece9; background: #f1f3f7; color: var(--vd-muted); }
+.vdc-detail .badge-lg { font-size: 11px; padding: 4px 11px; }
+
+/* ---------- Assignment list ---------- */
+.vdc-detail .assignment-list { display: flex; flex-direction: column; }
+.vdc-detail .assignment-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #edf0f5;
+    align-items: flex-start;
+}
+.vdc-detail .assignment-row:first-child { padding-top: 0; }
+.vdc-detail .assignment-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.vdc-detail .assignment-row a {
+    color: var(--vd-primary);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 13px;
+}
+.vdc-detail .assignment-row a:hover { text-decoration: underline; }
+.vdc-detail .assignment-row .meta {
+    color: var(--vd-muted);
+    font-size: 11.5px;
+    margin-top: 3px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.vdc-detail .assignment-row .status-pill {
+    flex: 0 0 auto;
+    margin-top: 1px;
+}
+
+/* ---------- Table ---------- */
+.vdc-detail .table-wrap {
+    overflow-x: auto;
+    border-radius: 0 0 14px 14px;
+}
+.vdc-detail table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 820px;
+    background: #fff;
+}
+.vdc-detail th, .vdc-detail td {
+    text-align: left;
+    padding: 13px 16px;
+    border-bottom: 1px solid #edf0f5;
+    vertical-align: middle;
+    font-size: 13px;
+}
+.vdc-detail th {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vd-muted);
+    background: #fafbfc;
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.vdc-detail tbody tr:last-child td { border-bottom: none; }
+.vdc-detail tbody tr:hover { background: #fafbfe; }
+.vdc-detail td strong { color: var(--vd-heading); font-weight: 700; }
+.vdc-detail td .muted {
+    color: var(--vd-muted);
+    font-size: 11.5px;
+    margin-top: 3px;
+    line-height: 1.5;
+}
+/* Table action links — rendered as small outline buttons */
+.vdc-detail td a:not(.news-btn) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 5px 11px;
+    border: 1px solid var(--vd-border-strong);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--vd-primary);
+    font-size: 11.5px;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all .18s ease;
+}
+.vdc-detail td a:not(.news-btn):hover {
+    border-color: var(--vd-primary);
+    background: var(--vd-primary-soft);
+    color: var(--vd-primary-dark);
+    text-decoration: none;
+    transform: translateY(-1px);
+}
+.vdc-detail td a:not(.news-btn):active { transform: translateY(0); }
+.vdc-detail td a:not(.news-btn):focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Empty state ---------- */
+.vdc-detail .empty-state {
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--vd-muted);
+    font-size: 13px;
+}
+.vdc-detail .empty-state i {
+    display: block;
+    font-size: 28px;
+    color: #c3cad6;
+    margin-bottom: 10px;
+}
+.vdc-detail .empty-state .empty-title {
+    display: block;
+    color: var(--vd-heading);
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: 700;
+}
+.vdc-detail .empty-state p { margin: 0 0 16px; }
+
+/* ---------- Status note ---------- */
+.vdc-detail .status-note {
+    display: flex;
+    gap: 9px;
+    padding: 11px;
+    border-radius: 9px;
+    background: var(--vd-primary-soft);
+    color: #1e3a8a;
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+.vdc-detail .status-note i { margin-top: 2px; color: var(--vd-primary-dark); }
+.vdc-detail .status-note + .status-note { margin-top: 10px; }
+.vdc-detail .status-note.danger {
+    background: var(--vd-danger-bg);
+    color: var(--vd-danger);
+}
+.vdc-detail .status-note.danger i { color: var(--vd-danger); }
+
+/* ---------- Timeline (sidebar) ---------- */
+.vdc-detail .schedule-timeline {
+    position: relative;
+    padding-left: 20px;
+}
+.vdc-detail .schedule-timeline::before {
+    content: "";
+    position: absolute;
+    left: 4.5px;
+    top: 7px;
+    bottom: 5px;
+    width: 1px;
+    background: #dbe5f7;
+}
+.vdc-detail .schedule-step {
+    position: relative;
+    padding: 0 0 20px 0;
+}
+.vdc-detail .schedule-step:last-child { padding-bottom: 0; }
+.vdc-detail .schedule-step::before {
+    content: "";
+    position: absolute;
+    left: -20px;
+    top: 2px;
+    width: 10px;
+    height: 10px;
+    box-sizing: border-box;
+    border: 2px solid var(--vd-primary);
+    border-radius: 50%;
+    background: #fff;
+}
+.vdc-detail .schedule-step strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #344256;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+.vdc-detail .schedule-step span {
+    display: block;
+    color: var(--vd-muted);
+    font-size: 11.5px;
+    line-height: 1.5;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 991.98px) {
+    .vdc-detail .detail-layout { grid-template-columns: 1fr; }
+    .vdc-detail .detail-layout > aside { position: static; }
+}
+@media (max-width: 768px) {
+    .vdc-detail .dl-grid { grid-template-columns: 1fr; gap: 16px; }
+}
+@media (max-width: 576px) {
+    .vdc-detail { padding: 12px; }
+    .vdc-detail .news-card-body { padding: 16px; }
+    .vdc-detail .news-card-head { padding: 14px 16px; }
+    .vdc-detail .page-head .actions { width: 100%; }
+    .vdc-detail .page-head .actions .news-btn { flex: 1 1 auto; }
+    .vdc-detail .news-btn-group { width: 100%; }
+    .vdc-detail .news-btn-group .news-btn { flex: 1; }
+}
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-detail">
+    <div class="vdc-kicker">Supplier profile</div>
+
+    <!-- Page head -->
+    <div class="page-head">
+        <div>
+            <h1>{{ vendor.vendor_name }}</h1>
+            <div class="muted">
+                <span><i class="fas fa-hashtag me-1"></i>{{ vendor.vendor_code }}</span>
+                <span class="sep">·</span>
+                <span><i class="fas fa-tag me-1"></i>{{ vendor.get_category_display }}</span>
+                <span class="sep">·</span>
+                {% if vendor.is_active %}
+                    <span class="badge badge-success badge-lg">Active</span>
+                {% else %}
+                    <span class="badge badge-danger badge-lg">Inactive</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="actions news-btn-group">
+            <a class="news-btn news-btn-outline"
+               href="{% url 'vendor_data_collection:vendor-list' %}">
+                <i class="fas fa-arrow-left"></i> Back
+            </a>
+            <a class="news-btn news-btn-outline"
+               href="{% url 'vendor_data_collection:vendor-update' vendor.pk %}">
+                <i class="fas fa-pen"></i> Edit vendor
+            </a>
+            <a class="news-btn news-btn-primary"
+               href="{% url 'vendor_data_collection:contact-create' vendor.pk %}">
+                <i class="fas fa-plus"></i> Add contact
+            </a>
+        </div>
+    </div>
+
+    <!-- Main two-column layout -->
+    <div class="detail-layout">
+
+        <!-- LEFT: Vendor information -->
+        <section class="news-card">
+            <div class="news-card-head">
+                <h2><i class="fas fa-building"></i>Vendor information</h2>
+            </div>
+            <div class="news-card-body">
+                <div class="dl-grid">
+                    <div class="dl-item">
+                        <span class="dt">Address</span>
+                        <p class="dd {% if not vendor.address %}empty{% endif %}">
+                            {{ vendor.address|default:"—" }}
+                        </p>
+                    </div>
+                    <div class="dl-item">
+                        <span class="dt">Location</span>
+                        <p class="dd {% if not vendor.city and not vendor.state and not vendor.postal_code %}empty{% endif %}">
+                            {{ vendor.city|default:"" }} {{ vendor.state|default:"" }} {{ vendor.postal_code|default:"" }}
+                            {% if not vendor.city and not vendor.state and not vendor.postal_code %}—{% endif %}
+                        </p>
+                    </div>
+                    <div class="dl-item">
+                        <span class="dt">GST number</span>
+                        <p class="dd {% if not vendor.gst_number %}empty{% endif %}">
+                            {{ vendor.gst_number|default:"—" }}
+                        </p>
+                    </div>
+                    <div class="dl-item">
+                        <span class="dt">Registration number</span>
+                        <p class="dd {% if not vendor.registration_number %}empty{% endif %}">
+                            {{ vendor.registration_number|default:"—" }}
+                        </p>
+                    </div>
+                    <div class="dl-item">
+                        <span class="dt">Plants</span>
+                        <p class="dd">
+                            {% for p in vendor.plants.all %}
+                                <span class="badge">{{ p }}</span>
+                            {% empty %}
+                                <span class="empty">—</span>
+                            {% endfor %}
+                        </p>
+                    </div>
+                    <div class="dl-item">
+                        <span class="dt">Status</span>
+                        <p class="dd">
+                            {% if vendor.is_active %}
+                                <span class="badge badge-success">Active</span>
+                            {% else %}
+                                <span class="badge badge-danger">Inactive</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                {% if vendor.notes %}
+                <div class="notes-block">
+                    <span class="dt">Notes</span>
+                    <p class="dd">{{ vendor.notes }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </section>
+
+        <!-- RIGHT: Assignments + quick facts sidebar -->
+        <aside class="d-flex flex-column gap-3">
+
+            <section class="news-card">
+                <div class="news-card-head">
+                    <h2><i class="fas fa-tasks"></i>Assignments</h2>
+                    <span class="badge badge-muted">{{ vendor.assignments.count }}</span>
+                </div>
+                <div class="news-card-body">
+                    <div class="assignment-list">
+                        {% for a in vendor.assignments.all %}
+                            <div class="assignment-row">
+                                <div>
+                                    <a href="{% url 'vendor_data_collection:assignment-detail' a.pk %}">
+                                        {{ a.assignment_code }}
+                                    </a>
+                                    <div class="meta">{{ a.title }} · {{ a.get_status_display }}</div>
+                                </div>
+                                <span class="badge badge-muted status-pill">{{ a.get_status_display }}</span>
+                            </div>
+                        {% empty %}
+                            <div class="empty-state">
+                                <i class="fas fa-inbox"></i>
+                                No assignments yet.
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <section class="news-card">
+                <div class="news-card-head">
+                    <h2><i class="fas fa-info-circle"></i>At a glance</h2>
+                </div>
+                <div class="news-card-body">
+                    <div class="schedule-timeline">
+                        <div class="schedule-step">
+                            <strong>Contacts</strong>
+                            <span>{{ vendor.contacts.count }} contact{{ vendor.contacts.count|pluralize }} linked</span>
+                        </div>
+                        <div class="schedule-step">
+                            <strong>Plants</strong>
+                            <span>{{ vendor.plants.count }} plant{{ vendor.plants.count|pluralize }} mapped</span>
+                        </div>
+                        <div class="schedule-step">
+                            <strong>Assignments</strong>
+                            <span>{{ vendor.assignments.count }} assignment{{ vendor.assignments.count|pluralize }} in progress</span>
+                        </div>
+                    </div>
+                    {% if not vendor.is_active %}
+                    <div class="status-note danger" style="margin-top:14px;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <div>This vendor is inactive and will not appear in data collection cycles.</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+
+        </aside>
+    </div>
+
+    <!-- Contacts table -->
+    <div class="news-card">
+        <div class="news-card-head">
+            <h2><i class="fas fa-address-book"></i>Vendor contacts</h2>
+            <a class="news-btn news-btn-outline news-btn-sm"
+               href="{% url 'vendor_data_collection:contact-create' vendor.pk %}">
+                <i class="fas fa-plus"></i> Add contact
+            </a>
+        </div>
+        <div class="news-card-body flush">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Designation</th>
+                            <th>Access</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in vendor.contacts.all %}
+                        <tr>
+                            <td>
+                                <strong>{{ c.full_name }}</strong>
+                                {% if c.is_primary %}
+                                    <span class="badge" style="margin-left:4px;">Primary</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ c.email }}</td>
+                            <td>{{ c.phone|default:"—" }}</td>
+                            <td>{{ c.designation|default:"—" }}</td>
+                            <td>
+                                {% if c.is_active %}
+                                    <span class="badge badge-success">Active</span>
+                                {% else %}
+                                    <span class="badge badge-danger">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'vendor_data_collection:contact-update' c.pk %}">
+                                    <i class="fas fa-pen"></i> Edit
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6">
+                                <div class="empty-state">
+                                    <i class="fas fa-user-plus"></i>
+                                    <span class="empty-title">No contacts added yet</span>
+                                    <p>Add at least one contact so this vendor can receive data requests.</p>
+                                    <a class="news-btn news-btn-primary"
+                                       href="{% url 'vendor_data_collection:contact-create' vendor.pk %}">
+                                        <i class="fas fa-plus"></i> Add contact
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,461 @@
+{% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
+{% block title %}Vendor Assignments | BRSR{% endblock %}
+
+{% block extra_css %}
+<style>
+.vdc-assignments-list {
+    --val-primary: #2563eb;
+    --val-primary-dark: #1d4ed8;
+    --val-primary-soft: #eaf1ff;
+    --val-text: #1a2233;
+    --val-heading: #0f172a;
+    --val-muted: #6b7385;
+    --val-border: #e6e9f0;
+    --val-border-strong: #d8dfeb;
+    --val-surface: #ffffff;
+    --val-background: #f4f6fb;
+    
+    /* Status Colors */
+    --val-success: #15803d;
+    --val-success-bg: #e3f6ea;
+    --val-danger: #b42318;
+    --val-danger-bg: #fef2f2;
+    --val-warning: #b45309;
+    --val-warning-bg: #fef3c7;
+    --val-info: #1d4ed8;
+    --val-info-bg: #dbeafe;
+
+    color: var(--val-text);
+    background: var(--val-background);
+    min-height: 100vh;
+    padding: 22px 24px 36px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-assignments-list *, .vdc-assignments-list *::before, .vdc-assignments-list *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-assignments-list .vdc-kicker {
+    font-size: 11px;
+    color: var(--val-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-assignments-list .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 4px 0 22px;
+}
+.vdc-assignments-list .page-head h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--val-heading);
+}
+.vdc-assignments-list .page-head .muted {
+    color: var(--val-muted);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+/* ---------- Cards ---------- */
+.vdc-assignments-list .news-card {
+    background: var(--val-surface);
+    border: 1px solid var(--val-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.vdc-assignments-list .news-card-body { padding: 18px 19px; }
+.vdc-assignments-list .news-card-body.flush { padding: 0; }
+
+/* ---------- Filter toolbar ---------- */
+.vdc-assignments-list .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+.vdc-assignments-list .filter-row .form-control,
+.vdc-assignments-list .filter-row .form-select {
+    height: 42px;
+    min-height: 42px;
+    padding: 9px 12px;
+    border: 1px solid var(--val-border-strong);
+    border-radius: 8px;
+    font-size: 13px;
+    background: #fff;
+    color: #344256;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.vdc-assignments-list .filter-row .form-control { flex: 1 1 260px; max-width: 360px; }
+.vdc-assignments-list .filter-row .form-select { flex: 0 1 180px; }
+.vdc-assignments-list .filter-row .form-control:focus,
+.vdc-assignments-list .filter-row .form-select:focus {
+    border-color: var(--val-primary) !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12) !important;
+}
+
+/* ---------- Buttons ---------- */
+.vdc-assignments-list .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .18s ease;
+    white-space: nowrap;
+}
+.vdc-assignments-list .news-btn-outline {
+    border-color: var(--val-border-strong);
+    background: #fff;
+    color: #536174;
+}
+.vdc-assignments-list .news-btn-outline:hover {
+    border-color: #bdc9d5;
+    background: #f7f9fb;
+    color: var(--val-heading);
+}
+.vdc-assignments-list .news-btn-primary {
+    border-color: var(--val-primary);
+    background: var(--val-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-assignments-list .news-btn-primary:hover {
+    border-color: var(--val-primary-dark);
+    background: var(--val-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+.vdc-assignments-list .news-btn-sm {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+}
+.vdc-assignments-list .news-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Action buttons (View) ---------- */
+.vdc-assignments-list .action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.vdc-assignments-list .action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .16s ease;
+    border: 1px solid transparent;
+    line-height: 1;
+    white-space: nowrap;
+}
+.vdc-assignments-list .action-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+.vdc-assignments-list .action-btn-view {
+    background: var(--val-primary-soft);
+    color: var(--val-primary-dark);
+    border-color: #d4e2ff;
+}
+.vdc-assignments-list .action-btn-view:hover {
+    background: #dbe8ff;
+    border-color: #b9d2ff;
+    color: var(--val-primary-dark);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, .15);
+}
+.vdc-assignments-list .action-btn:active { transform: translateY(0); }
+.vdc-assignments-list .action-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+/* ---------- Table ---------- */
+.vdc-assignments-list .table-wrap {
+    overflow-x: auto;
+    border-radius: 0 0 14px 14px;
+}
+.vdc-assignments-list table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 900px;
+    background: #fff;
+}
+.vdc-assignments-list th, .vdc-assignments-list td {
+    text-align: left;
+    padding: 13px 14px;
+    border-bottom: 1px solid #edf0f5;
+    vertical-align: middle;
+    font-size: 13px;
+}
+.vdc-assignments-list th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--val-muted);
+    background: #fafbfc;
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.vdc-assignments-list tbody tr:last-child td { border-bottom: none; }
+.vdc-assignments-list tbody tr { transition: background .15s ease; }
+.vdc-assignments-list tbody tr:hover { background: #fafbfe; }
+.vdc-assignments-list td strong { color: var(--val-heading); font-weight: 700; }
+.vdc-assignments-list .muted { color: var(--val-muted); }
+.vdc-assignments-list .small { font-size: 11.5px; }
+
+/* ---------- Code chip ---------- */
+.vdc-assignments-list .code-chip {
+    display: inline-block;
+    font-family: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #344256;
+    background: #f5f7fa;
+    border: 1px solid #e6e9f0;
+    padding: 3px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+/* ---------- Badges ---------- */
+.vdc-assignments-list .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.vdc-assignments-list .badge i { font-size: 6px; }
+.vdc-assignments-list .badge-success { background: var(--val-success-bg); color: var(--val-success); }
+.vdc-assignments-list .badge-danger { background: var(--val-danger-bg); color: var(--val-danger); }
+.vdc-assignments-list .badge-warning { background: var(--val-warning-bg); color: var(--val-warning); }
+.vdc-assignments-list .badge-info { background: var(--val-info-bg); color: var(--val-info); }
+.vdc-assignments-list .badge-muted { background: #f1f3f7; color: var(--val-muted); }
+
+/* ---------- Empty state ---------- */
+.vdc-assignments-list .empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--val-muted);
+}
+.vdc-assignments-list .empty-state strong {
+    display: block;
+    color: var(--val-heading);
+    margin-bottom: 6px;
+    font-size: 15px;
+}
+.vdc-assignments-list .empty-state p {
+    margin: 0 0 16px;
+    font-size: 13px;
+}
+
+/* ---------- Pagination ---------- */
+.vdc-assignments-list .pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 19px;
+    border-top: 1px solid #edf0f4;
+    background: #fbfcfe;
+    font-size: 12px;
+    color: var(--val-muted);
+}
+.vdc-assignments-list .pagination .pages { display: flex; gap: 8px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 850px) {
+    .vdc-assignments-list { padding: 16px; }
+    .vdc-assignments-list .page-head { margin-bottom: 16px; }
+    .vdc-assignments-list .news-card-body { padding: 16px; }
+}
+@media (max-width: 576px) {
+    .vdc-assignments-list { padding: 12px; }
+    .vdc-assignments-list .filter-row .form-control,
+    .vdc-assignments-list .filter-row .form-select { flex: 1 1 100%; max-width: 100%; }
+    .vdc-assignments-list .filter-row .news-btn { flex: 1 1 100%; }
+}
+</style>
+{% endblock %}
+
+{% block vdc_content %}
+<div class="vdc-assignments-list">
+    <div class="vdc-kicker">Questionnaire tracking</div>
+
+    <!-- Page head -->
+    <div class="page-head">
+        <div>
+            <h1>Vendor Assignments</h1>
+            <div class="muted">Track questionnaire assignments by vendor and reporting period</div>
+        </div>
+        <a class="news-btn news-btn-primary" href="{% url 'vendor_data_collection:assignment-create' %}">
+            <i class="fas fa-plus"></i> New assignment
+        </a>
+    </div>
+
+    <!-- Filters -->
+    <div class="news-card">
+        <div class="news-card-body">
+            <form method="get" class="filter-row">
+                <input class="form-control" name="q" value="{{ request.GET.q }}" placeholder="Search vendor or assignment">
+                <input class="form-control" name="year" value="{{ request.GET.year }}" placeholder="Reporting year" style="max-width: 150px;">
+                <select class="form-select" name="status">
+                    <option value="">All statuses</option>
+                    {% for value,label in view.model.Status.choices %}
+                        <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button class="news-btn news-btn-primary" type="submit">
+                    <i class="fas fa-search"></i> Filter
+                </button>
+                <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:assignment-list' %}">
+                    <i class="fas fa-rotate-left"></i> Reset
+                </a>
+            </form>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="news-card">
+        <div class="news-card-body flush">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Assignment</th>
+                            <th>Vendor</th>
+                            <th>Reporting year</th>
+                            <th>Due date</th>
+                            <th>Questions</th>
+                            <th>Status</th>
+                            <th style="width:100px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in assignments %}
+                        <tr>
+                            <td>
+                                <span class="code-chip">{{ a.assignment_code }}</span>
+                                <div class="muted small" style="margin-top:4px;">{{ a.title }}</div>
+                            </td>
+                            <td>
+                                <strong>{{ a.vendor.vendor_name }}</strong>
+                            </td>
+                            <td>{{ a.reporting_year }}</td>
+                            <td>
+                                {{ a.due_at|date:"d M Y, H:i" }}
+                            </td>
+                            <td>
+                                <span class="badge badge-muted" style="background:#f1f3f7; color:#536174;">
+                                    <i class="fas fa-list-ul" style="font-size:10px; opacity:.7;"></i>
+                                    {{ a.assigned_questions.count }}
+                                </span>
+                            </td>
+                            <td>
+                                <!-- Context-aware status badges -->
+                                {% if a.status == 'SUBMITTED' %}
+                                    <span class="badge badge-success"><i class="fas fa-circle"></i> {{ a.get_status_display }}</span>
+                                {% elif a.status == 'OVERDUE' %}
+                                    <span class="badge badge-danger"><i class="fas fa-circle"></i> {{ a.get_status_display }}</span>
+                                {% elif a.status == 'IN_PROGRESS' %}
+                                    <span class="badge badge-warning"><i class="fas fa-circle"></i> {{ a.get_status_display }}</span>
+                                {% elif a.status == 'ASSIGNED' %}
+                                    <span class="badge badge-info"><i class="fas fa-circle"></i> {{ a.get_status_display }}</span>
+                                {% else %}
+                                    <span class="badge badge-muted"><i class="fas fa-circle"></i> {{ a.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="action-group">
+                                    <a href="{% url 'vendor_data_collection:assignment-detail' a.pk %}"
+                                       class="action-btn action-btn-view"
+                                       title="View assignment details">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                            <circle cx="12" cy="12" r="3"></circle>
+                                        </svg>
+                                        Details
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty-state">
+                                    <strong>No assignments found</strong>
+                                    <p>Try adjusting your filters or create a new assignment to get started.</p>
+                                    <a class="news-btn news-btn-primary" href="{% url 'vendor_data_collection:assignment-create' %}">
+                                        <i class="fas fa-plus"></i> New assignment
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            {% if is_paginated %}
+            <div class="pagination">
+                <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                <div class="pages">
+                    {% if page_obj.has_previous %}
+                        <a class="news-btn news-btn-outline news-btn-sm"
+                           href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.year %}&year={{ request.GET.year }}{% endif %}">
+                            ← Previous
+                        </a>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <a class="news-btn news-btn-outline news-btn-sm"
+                           href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.year %}&year={{ request.GET.year }}{% endif %}">
+                            Next →
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
