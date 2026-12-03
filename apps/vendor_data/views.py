@@ -16,6 +16,7 @@ from django.views.generic import (
 )
 from .models import *
 from .forms import *
+from .table_questions import build_table_presentation, validate_table_response
 
 class InternalAccessMixin(LoginRequiredMixin, UserPassesTestMixin):
     """Replace test_func with the project's granular permission checks if needed."""
@@ -68,6 +69,7 @@ def _snapshot_question(question, assignment, display_order):
         help_text=question.help_text,
         example=question.example,
         options_snapshot=options,
+        table_configuration_snapshot=question.table_configuration,
         validation_snapshot=question.validation_rules,
         conditional_snapshot=question.conditional_rules,
         display_order=display_order,
@@ -475,8 +477,9 @@ class AssignmentUpdateView(InternalAccessMixin, UpdateView):
 
     def form_valid(self, form):
         assignment = self.object
-        old_values = self._details_snapshot(assignment)
-        old_due_at = assignment.due_at
+        original = VendorAssignment.objects.get(pk=assignment.pk)
+        old_values = self._details_snapshot(original)
+        old_due_at = original.due_at
 
         with transaction.atomic():
             assignment = form.save(commit=False)
@@ -729,6 +732,18 @@ class VendorPortalAssignmentDetailView(VendorPortalAccessMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['can_submit'] = self.vendor_contact.can_submit_assignment and VendorAssignmentContact.objects.filter(assignment=self.object, vendor_contact=self.vendor_contact, is_active=True, can_submit=True).exists()
+        for question in self.object.assigned_questions.all():
+            if question.answer_type != AnswerType.TABLE or not question.table_configuration_snapshot:
+                question.table_data = None
+                continue
+            try:
+                response = question.response
+            except VendorResponse.DoesNotExist:
+                response = None
+            question.table_data = build_table_presentation(
+                question.table_configuration_snapshot,
+                response.answer_json if response else {"rows": []},
+            )
         return context
 
 
@@ -748,7 +763,9 @@ class VendorPortalResponseUpdateView(VendorPortalAccessMixin, View):
         response, _ = VendorResponse.objects.get_or_create(assignment=assignment, assignment_question=question)
         form = VendorResponseForm(request.POST, instance=response, assignment_question=question)
         if not form.is_valid():
-            messages.error(request, 'Please correct the answer and try again.')
+            answer_errors = form.errors.get('answer_json')
+            detail = " ".join(str(error) for error in answer_errors) if answer_errors else ""
+            messages.error(request, detail or 'Please correct the answer and try again.')
             return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
 
         previous = _response_answer_snapshot(response)
@@ -825,6 +842,20 @@ class VendorPortalSubmitAssignmentView(VendorPortalAccessMixin, View):
         if missing:
             messages.error(request, f'{len(missing)} required question(s) still need an answer.')
             return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
+        for question in questions:
+            if question.answer_type != AnswerType.TABLE or not question.table_configuration_snapshot:
+                continue
+            response = responses.get(question.pk)
+            try:
+                validate_table_response(
+                    question.table_configuration_snapshot,
+                    response.answer_json if response else {"rows": []},
+                    previous=response.answer_json if response else None,
+                    require_required=True,
+                )
+            except ValidationError as error:
+                messages.error(request, f"{question.question_code}: {error.messages[0]}")
+                return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
         now = timezone.now()
         for response in responses.values():
             response.is_draft = False

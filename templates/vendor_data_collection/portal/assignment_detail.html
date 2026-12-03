@@ -1,26 +1,730 @@
 {% extends "vendor_data_collection/base.html" %}
+{% load static %}
+
 {% block title %}Complete questionnaire | BRSR{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/vendor-table-response.css' %}">
+<style>
+.vdc-portal {
+    --vp-primary: #2563eb;
+    --vp-primary-dark: #1d4ed8;
+    --vp-primary-soft: #eaf1ff;
+    --vp-text: #1a2233;
+    --vp-heading: #0f172a;
+    --vp-muted: #6b7385;
+    --vp-border: #e6e9f0;
+    --vp-border-strong: #d8dfeb;
+    --vp-surface: #ffffff;
+    --vp-background: #f4f6fb;
+    --vp-danger: #b42318;
+    --vp-danger-bg: #fef2f2;
+    --vp-danger-border: #f3d4d0;
+    --vp-success: #15803d;
+    --vp-success-bg: #e3f6ea;
+    --vp-success-border: #d4eadb;
+
+    color: var(--vp-text);
+    background: var(--vp-background);
+    min-height: 100vh;
+    padding: 22px 24px 60px;
+    font: 14px/1.55 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.vdc-portal *, .vdc-portal *::before, .vdc-portal *::after { box-sizing: border-box; }
+
+/* ---------- Page head ---------- */
+.vdc-portal .portal-head {
+    margin-bottom: 24px;
+}
+.vdc-portal .vdc-kicker {
+    font-size: 11px;
+    color: var(--vp-primary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+}
+.vdc-portal .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.vdc-portal .page-head h1 {
+    font-size: 26px;
+    font-weight: 750;
+    letter-spacing: -0.45px;
+    margin: 0;
+    color: var(--vp-heading);
+    line-height: 1.25;
+}
+.vdc-portal .page-head .muted {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: var(--vp-muted);
+    font-size: 13px;
+    margin-top: 8px;
+}
+.vdc-portal .page-head .sep { color: #c3cad6; }
+
+/* ---------- Cards & Panels ---------- */
+.vdc-portal .news-card,
+.vdc-portal .question-card {
+    background: var(--vp-surface);
+    border: 1px solid var(--vp-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+.vdc-portal .news-card-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid #edf0f4;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.vdc-portal .news-card-head h2 {
+    margin: 0;
+    color: #2c3a4d;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.vdc-portal .news-card-head h2 i { color: var(--vp-primary); }
+.vdc-portal .news-card-body { padding: 22px; }
+
+.vdc-portal .overview-panel {
+    background: var(--vp-surface);
+    border: 1px solid var(--vp-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(31, 48, 71, 0.045);
+    padding: 22px;
+    margin-bottom: 24px;
+}
+.vdc-portal .stat-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.vdc-portal .stat-cell {
+    flex: 1 1 140px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--vp-border);
+    border-radius: 10px;
+    background: #fbfcfe;
+}
+.vdc-portal .stat-cell .stat-icon {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--vp-primary-soft);
+    color: var(--vp-primary);
+    font-size: 14px;
+}
+.vdc-portal .stat-cell .stat-label {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--vp-muted);
+    margin-bottom: 2px;
+}
+.vdc-portal .stat-cell .stat-value {
+    display: block;
+    font-size: 15px;
+    font-weight: 750;
+    color: var(--vp-heading);
+    line-height: 1.2;
+}
+.vdc-portal .instructions-block {
+    padding-top: 18px;
+    border-top: 1px solid #edf0f4;
+}
+.vdc-portal .instructions-block h3 {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--vp-muted);
+    margin: 0 0 8px;
+}
+.vdc-portal .instructions-block p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--vp-text);
+    line-height: 1.6;
+}
+
+/* ---------- Question Cards ---------- */
+.vdc-portal .question-card {
+    padding: 24px;
+}
+.vdc-portal .question-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 11.5px;
+    color: var(--vp-muted);
+    font-weight: 600;
+}
+.vdc-portal .question-meta .q-code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    background: #f3f7f4;
+    border: 1px solid #e1e9e4;
+    color: #456256;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.vdc-portal .question-meta .required {
+    color: var(--vp-danger);
+    background: var(--vp-danger-bg);
+    border: 1px solid var(--vp-danger-border);
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.vdc-portal .question-title {
+    font-size: 16px;
+    font-weight: 650;
+    color: var(--vp-heading);
+    margin: 0 0 10px;
+    line-height: 1.5;
+}
+.vdc-portal .question-help {
+    font-size: 13px;
+    color: var(--vp-muted);
+    margin: 0 0 16px;
+}
+.vdc-portal .question-example {
+    font-size: 12.5px;
+    color: #64748b;
+    background: #f8fafc;
+    border-left: 3px solid #cbd5e1;
+    padding: 8px 12px;
+    margin: 0 0 16px;
+    border-radius: 0 6px 6px 0;
+}
+
+.vdc-portal .form-control,
+.vdc-portal .form-select,
+.vdc-portal select,
+.vdc-portal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.vdc-portal textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--vp-border-strong);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--vp-text);
+    font-size: 14px;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.vdc-portal textarea { min-height: 110px; resize: vertical; }
+.vdc-portal input:focus,
+.vdc-portal select:focus,
+.vdc-portal textarea:focus {
+    border-color: var(--vp-primary) !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12) !important;
+}
+
+.vdc-portal .btn,
+.vdc-portal .news-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 18px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .18s ease;
+}
+.vdc-portal .btn-primary,
+.vdc-portal .news-btn-primary {
+    background: var(--vp-primary);
+    border-color: var(--vp-primary);
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .18);
+}
+.vdc-portal .btn-primary:hover,
+.vdc-portal .news-btn-primary:hover {
+    background: var(--vp-primary-dark);
+    border-color: var(--vp-primary-dark);
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgba(37, 99, 235, .24);
+}
+.vdc-portal .btn:not(.btn-primary),
+.vdc-portal .news-btn-outline {
+    background: #fff;
+    border-color: var(--vp-border-strong);
+    color: #475569;
+}
+.vdc-portal .btn:not(.btn-primary):hover,
+.vdc-portal .news-btn-outline:hover {
+    background: #f7f9fb;
+    border-color: #bdc9d5;
+    color: var(--vp-heading);
+    transform: translateY(-1px);
+}
+.vdc-portal .btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+.vdc-portal .btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+
+.vdc-portal .question-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px dashed #e2e8f0;
+}
+.vdc-portal .save-status {
+    font-size: 12px;
+    color: var(--vp-success);
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.vdc-portal .evidence-section {
+    margin-top: 20px;
+    background: #fafbfc;
+    border: 1px solid var(--vp-border);
+    border-radius: 10px;
+    padding: 16px;
+}
+.vdc-portal .evidence-header {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--vp-muted);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.vdc-portal .evidence-upload {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.vdc-portal .evidence-upload input[type="file"] {
+    min-height: 40px;
+    padding: 8px 12px;
+    background: #fff;
+    border: 1px solid var(--vp-border-strong);
+    border-radius: 8px;
+    max-width: 280px;
+    font-size: 13px;
+}
+.vdc-portal .evidence-upload input[type="text"] {
+    flex: 1;
+    min-width: 200px;
+    max-width: 350px;
+    min-height: 40px;
+}
+.vdc-portal .evidence-list {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.vdc-portal .evidence-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--vp-text);
+    background: #fff;
+    border: 1px solid #edf0f4;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+.vdc-portal .evidence-item i { color: var(--vp-primary); }
+
+.vdc-portal .submit-panel {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 14px;
+    padding: 24px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-top: 32px;
+}
+.vdc-portal .submit-panel h3 {
+    margin: 0 0 8px;
+    color: #166534;
+    font-size: 18px;
+    font-weight: 700;
+}
+.vdc-portal .submit-panel p {
+    margin: 0;
+    color: #15803d;
+    font-size: 13.5px;
+    line-height: 1.5;
+    max-width: 600px;
+}
+.vdc-portal .submit-panel form {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+    .vdc-portal { padding: 16px 14px 40px; }
+    .vdc-portal .page-head h1 { font-size: 22px; }
+    .vdc-portal .overview-panel { padding: 18px; }
+    .vdc-portal .question-card { padding: 20px; }
+    .vdc-portal .evidence-upload { flex-direction: column; align-items: stretch; }
+    .vdc-portal .evidence-upload input[type="file"],
+    .vdc-portal .evidence-upload input[type="text"] { max-width: none; width: 100%; }
+    .vdc-portal .submit-panel { flex-direction: column; padding: 20px; }
+    .vdc-portal .submit-panel form { width: 100%; }
+    .vdc-portal .submit-panel button { width: 100%; }
+    .vdc-portal .page-head .news-btn { width: 100%; justify-content: center; margin-top: 10px; }
+}
+</style>
+{% endblock %}
+
 {% block vdc_content %}
-<div class="portal-head"><div class="page-head" style="margin:0"><div><h1>{{ assignment.title }}</h1><div class="muted">{{ assignment.vendor.vendor_name }} · {{ assignment.assignment_code }} · {{ assignment.reporting_year }}</div></div><a class="btn" href="{% url 'vendor_data_collection:portal-dashboard' %}">← My assignments</a></div></div>
-<div class="panel"><div class="stats"><div class="stat"><span class="muted">Due date</span><strong style="font-size:18px">{{ assignment.due_at|date:"d M Y H:i" }}</strong></div><div class="stat"><span class="muted">Status</span><strong style="font-size:18px">{{ assignment.get_status_display }}</strong></div><div class="stat"><span class="muted">Questions</span><strong>{{ assignment.assigned_questions.count }}</strong></div></div>{% if assignment.instructions %}<h2 class="section-title">Instructions</h2><p>{{ assignment.instructions|linebreaksbr }}</p>{% endif %}</div>
-{% for q in assignment.assigned_questions.all %}
-<div class="question-card"><div class="muted small">{{ q.question_code }} · {{ q.category_name }} · {{ q.get_answer_type_display }} {% if q.is_required %}<span class="required">Required</span>{% endif %}</div><h3 style="font-size:16px;margin:7px 0">{{ q.question_text }}</h3>{% if q.help_text %}<p class="muted">{{ q.help_text }}</p>{% endif %}{% if q.example %}<p class="small muted">Example: {{ q.example }}</p>{% endif %}
-<form method="post" action="{% url 'vendor_data_collection:portal-response-save' assignment.pk q.pk %}">{% csrf_token %}
-{% with response=q.response %}
-{% if q.answer_type == 'SHORT_TEXT' %}<input class="form-control" name="answer_text" value="{{ response.answer_text|default:'' }}" maxlength="500" placeholder="Enter your response">
-{% elif q.answer_type == 'LONG_TEXT' %}<textarea class="form-control" name="answer_text" rows="4" placeholder="Enter your response">{{ response.answer_text|default:'' }}</textarea>
-{% elif q.answer_type == 'NUMBER' %}<input class="form-control" type="number" step="0.0001" name="answer_number" value="{{ response.answer_number|default:'' }}" placeholder="Enter a number">
-{% elif q.answer_type == 'DATE' %}<input class="form-control" type="date" name="answer_date" value="{{ response.answer_date|date:'Y-m-d' }}" placeholder="Select a date">
-{% elif q.answer_type == 'YES_NO' %}<select class="form-select" name="answer_boolean"><option value="">Select Yes or No</option><option value="true" {% if response.answer_boolean == True %}selected{% endif %}>Yes</option><option value="false" {% if response.answer_boolean == False %}selected{% endif %}>No</option></select>
-{% elif q.answer_type == 'SINGLE_SELECT' %}<select class="form-select" name="answer_json"><option value="">Select an answer</option>{% for opt in q.options_snapshot %}<option value="{{ opt.value }}" {% if response.answer_json == opt.value %}selected{% endif %}>{{ opt.label }}</option>{% endfor %}</select>
-{% elif q.answer_type == 'MULTI_SELECT' %}<select class="form-select" name="answer_json" multiple data-placeholder="Select one or more answers">{% for opt in q.options_snapshot %}<option value="{{ opt.value }}" {% if opt.value in response.answer_json %}selected{% endif %}>{{ opt.label }}</option>{% endfor %}</select>
-{% elif q.answer_type == 'TABLE' %}<textarea class="form-control" name="answer_json" rows="4" placeholder='Enter structured JSON data'>{{ response.answer_json|default:'{}' }}</textarea>
-{% elif q.answer_type == 'FILE' %}<p class="muted small">Upload supporting documents in the evidence section below.</p>
-{% endif %}
-<div class="actions" style="margin-top:10px"><button class="btn btn-primary" type="submit" {% if not assignment.is_editable_by_vendor %}disabled{% endif %}>Save answer</button>{% if response.last_saved_at %}<span class="muted small">Last saved {{ response.last_saved_at|date:"d M Y H:i" }}</span>{% endif %}</div></form>
-<div style="margin-top:12px;padding-top:12px;border-top:1px solid #edf0f5"><strong class="small">Supporting evidence</strong><form method="post" enctype="multipart/form-data" action="{% url 'vendor_data_collection:portal-evidence-upload' assignment.pk q.pk %}" class="actions" style="margin-top:8px">{% csrf_token %}<input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.doc,.docx" aria-label="Choose an evidence file" title="Choose an evidence file" style="max-width:280px"><input type="text" name="description" placeholder="Describe this evidence (optional)" class="form-control" style="max-width:230px"><button class="btn" {% if not assignment.is_editable_by_vendor %}disabled{% endif %}>Upload</button></form>{% if response %}{% for evidence in response.evidence.all %}<p class="small"><span class="muted">{{ evidence.original_filename }}</span> · {{ evidence.file_size|filesizeformat }}</p>{% endfor %}{% endif %}</div>
+<div class="vdc-portal">
+    
+    <!-- Page Head -->
+    <div class="portal-head">
+        <div class="vdc-kicker">Vendor portal</div>
+        <div class="page-head">
+            <div>
+                <h1>{{ assignment.title }}</h1>
+                <div class="muted">
+                    <span><i class="fas fa-building me-1"></i>{{ assignment.vendor.vendor_name }}</span>
+                    <span class="sep">·</span>
+                    <span><i class="fas fa-hashtag me-1"></i>{{ assignment.assignment_code }}</span>
+                    <span class="sep">·</span>
+                    <span><i class="fas fa-calendar me-1"></i>{{ assignment.reporting_year }}</span>
+                </div>
+            </div>
+            <a class="btn" href="{% url 'vendor_data_collection:portal-dashboard' %}">
+                <i class="fas fa-arrow-left"></i> My assignments
+            </a>
+        </div>
+    </div>
+
+    <!-- Overview / Stats -->
+    <div class="overview-panel">
+        <div class="stat-strip">
+            <div class="stat-cell">
+                <div class="stat-icon"><i class="fas fa-hourglass-half"></i></div>
+                <div>
+                    <span class="stat-label">Due date</span>
+                    <span class="stat-value">{{ assignment.due_at|date:"d M Y, H:i" }}</span>
+                </div>
+            </div>
+            <div class="stat-cell">
+                <div class="stat-icon"><i class="fas fa-circle-check"></i></div>
+                <div>
+                    <span class="stat-label">Status</span>
+                    <span class="stat-value">{{ assignment.get_status_display }}</span>
+                </div>
+            </div>
+            <div class="stat-cell">
+                <div class="stat-icon"><i class="fas fa-list-check"></i></div>
+                <div>
+                    <span class="stat-label">Questions</span>
+                    <span class="stat-value">{{ assignment.assigned_questions.count }}</span>
+                </div>
+            </div>
+        </div>
+
+        {% if assignment.instructions %}
+        <div class="instructions-block">
+            <h3><i class="fas fa-info-circle me-1"></i> Instructions</h3>
+            <p>{{ assignment.instructions|linebreaksbr }}</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Questions Loop -->
+    {% for q in assignment.assigned_questions.all %}
+    <div class="question-card">
+        
+        <div class="question-meta">
+            <span class="q-code">{{ q.question_code }}</span>
+            <span>·</span>
+            <span>{{ q.category_name }}</span>
+            <span>·</span>
+            <span>{{ q.get_answer_type_display }}</span>
+            {% if q.is_required %}<span class="required">Required</span>{% endif %}
+        </div>
+        
+        <h3 class="question-title">{{ q.question_text }}</h3>
+        
+        {% if q.help_text %}
+        <p class="question-help">{{ q.help_text }}</p>
+        {% endif %}
+        
+        {% if q.example %}
+        <div class="question-example">
+            <strong>Example:</strong> {{ q.example }}
+        </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'vendor_data_collection:portal-response-save' assignment.pk q.pk %}">
+            {% csrf_token %} 
+            {% with response=q.response %} 
+            
+                {% if q.answer_type == 'SHORT_TEXT' %}
+                    <input class="form-control" name="answer_text" value="{{ response.answer_text|default:'' }}" maxlength="500" placeholder="Enter your response"> 
+                
+                {% elif q.answer_type == 'LONG_TEXT' %}
+                    <textarea class="form-control" name="answer_text" rows="4" placeholder="Enter your response">{{ response.answer_text|default:'' }}</textarea>
+                
+                {% elif q.answer_type == 'NUMBER' %}
+                    <input class="form-control" type="number" step="0.0001" name="answer_number" value="{{ response.answer_number|default:'' }}" placeholder="Enter a number"> 
+                
+                {% elif q.answer_type == 'DATE' %}
+                    <input class="form-control" type="date" name="answer_date" value="{{ response.answer_date|date:'Y-m-d' }}"> 
+                
+                {% elif q.answer_type == 'YES_NO' %}
+                    <select class="form-select" name="answer_boolean">
+                        <option value="">Select Yes or No</option>
+                        <option value="true" {% if response.answer_boolean == True %}selected{% endif %}>Yes</option>
+                        <option value="false" {% if response.answer_boolean == False %}selected{% endif %}>No</option>
+                    </select>
+                
+                {% elif q.answer_type == 'SINGLE_SELECT' %}
+                    <select class="form-select" name="answer_json">
+                        <option value="">Select an answer</option>
+                        {% for opt in q.options_snapshot %}
+                        <option value="{{ opt.value }}" {% if response.answer_json == opt.value %}selected{% endif %}>{{ opt.label }}</option>
+                        {% endfor %}
+                    </select>
+                
+                {% elif q.answer_type == 'MULTI_SELECT' %}
+                    <select class="form-select" name="answer_json" multiple data-placeholder="Select one or more answers">
+                        {% for opt in q.options_snapshot %}
+                        <option value="{{ opt.value }}" {% if opt.value in response.answer_json %}selected{% endif %}>{{ opt.label }}</option>
+                        {% endfor %}
+                    </select>
+                
+                {% elif q.answer_type == 'TABLE' %}
+                    {% if q.table_data %}
+                    <div class="vendor-table-response" data-allow-add="{{ q.table_data.allow_add_rows|yesno:'true,false' }}" data-allow-remove="{{ q.table_data.allow_remove_rows|yesno:'true,false' }}" data-template-row-id="{{ q.table_data.template_row_id }}">
+                        <input type="hidden" name="answer_json" value="" data-table-answer>
+                        
+                        <div class="vtr-toolbar" style="margin-bottom:12px; display:flex; align-items:center; justify-content:space-between;">
+                            {% if q.table_data.title %}<strong>{{ q.table_data.title }}</strong>{% else %}<span></span>{% endif %}
+                            {% if q.table_data.allow_add_rows %}
+                            <button class="btn news-btn-outline news-btn-sm vtr-add-row" type="button">
+                                <i class="fas fa-plus"></i> Add row
+                            </button>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="vtr-scroll">
+                            <table class="vtr-table">
+                                <thead>
+                                    <tr>
+                                        {% for column in q.table_data.columns %}
+                                        <th>{{ column.label }}</th>
+                                        {% endfor %}
+                                        {% if q.table_data.allow_remove_rows %}
+                                        <th>Action</th>
+                                        {% endif %}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in q.table_data.rows %}
+                                    <tr data-table-row data-row-id="{{ row.id }}" data-dynamic="{{ row.dynamic|yesno:'true,false' }}" {% if row.dynamic %} data-template-row-id="{{ row.template_row_id }}" {% endif %}>
+                                        {% for cell in row.cells %}
+                                        <td data-cell-type="{{ cell.type }}" data-column-id="{{ cell.column_id }}" data-input-type="{{ cell.input_type|default:'' }}" data-required="{{ cell.required|yesno:'true,false' }}" data-choices="{{ cell.choices|default_if_none:''|join:'|' }}" data-formula="{{ cell.formula|default:'' }}">
+                                            {% if cell.type == 'label' %}
+                                                <span class="vtr-label">{{ cell.value }}</span> 
+                                            {% elif cell.type == 'calculated' %}
+                                                <output class="vtr-calculated">{{ cell.answer }}</output>
+                                            {% elif cell.input_type == 'dropdown' %}
+                                                <select class="form-select vtr-value">
+                                                    <option value="">Select…</option>
+                                                    {% for choice in cell.choices %}
+                                                    <option value="{{ choice }}" {% if cell.answer == choice %} selected{% endif %}>{{ choice }}</option>
+                                                    {% endfor %}
+                                                </select>
+                                            {% elif cell.input_type == 'yes_no' %}
+                                                <select class="form-select vtr-value">
+                                                    <option value="">Select Yes or No</option>
+                                                    <option value="true" {% if cell.answer == 'true' %} selected{% endif %}>Yes</option>
+                                                    <option value="false" {% if cell.answer == 'false' %} selected{% endif %}>No</option>
+                                                </select>
+                                            {% else %}
+                                                <input class="form-control vtr-value" type="{% if cell.input_type == 'number' or cell.input_type == 'decimal' %}number{% elif cell.input_type == 'date' %}date{% else %}text{% endif %}" {% if cell.input_type == 'number' %} step="1" {% elif cell.input_type == 'decimal' %} step="any" {% endif %} value="{{ cell.answer }}">
+                                            {% endif %}
+                                        </td>
+                                        {% endfor %}
+                                        {% if q.table_data.allow_remove_rows %}
+                                        <td class="vtr-action">
+                                            {% if row.dynamic %}
+                                            <button type="button" class="btn vtr-remove-row news-btn-sm" aria-label="Remove row">Remove</button>
+                                            {% endif %}
+                                        </td>
+                                        {% endif %}
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        {% if q.table_data.allow_add_rows %}
+                        <template data-row-template>
+                            <tr data-table-row data-dynamic="true" data-template-row-id="{{ q.table_data.template_row_id }}">
+                                {% with template_row=q.table_data.rows|last %}
+                                {% for cell in template_row.cells %}
+                                <td data-cell-type="{{ cell.type }}" data-column-id="{{ cell.column_id }}" data-input-type="{{ cell.input_type|default:'' }}" data-required="{{ cell.required|yesno:'true,false' }}" data-choices="{{ cell.choices|default_if_none:''|join:'|' }}" data-formula="{{ cell.formula|default:'' }}">
+                                    {% if cell.type == 'label' %}
+                                        <span class="vtr-label">{{ cell.value }}</span>
+                                    {% elif cell.type == 'calculated' %}
+                                        <output class="vtr-calculated"></output>
+                                    {% elif cell.input_type == 'dropdown' %}
+                                        <select class="form-select vtr-value">
+                                            <option value="">Select…</option>
+                                            {% for choice in cell.choices %}
+                                            <option value="{{ choice }}">{{ choice }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    {% elif cell.input_type == 'yes_no' %}
+                                        <select class="form-select vtr-value">
+                                            <option value="">Select Yes or No</option>
+                                            <option value="true">Yes</option>
+                                            <option value="false">No</option>
+                                        </select>
+                                    {% else %}
+                                        <input class="form-control vtr-value" type="{% if cell.input_type == 'number' or cell.input_type == 'decimal' %}number{% elif cell.input_type == 'date' %}date{% else %}text{% endif %}" {% if cell.input_type == 'number' %} step="1" {% elif cell.input_type == 'decimal' %} step="any" {% endif %}>
+                                    {% endif %}
+                                </td>
+                                {% endfor %}
+                                {% endwith %}
+                                {% if q.table_data.allow_remove_rows %}
+                                <td class="vtr-action">
+                                    <button type="button" class="btn vtr-remove-row news-btn-sm" aria-label="Remove row">Remove</button>
+                                </td>
+                                {% endif %}
+                            </tr>
+                        </template>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <textarea class="form-control" name="answer_json" rows="4" placeholder='Enter structured JSON data'>{{ response.answer_json|default:'{}' }}</textarea>
+                    {% endif %}
+                
+                {% elif q.answer_type == 'FILE' %}
+                    <p class="muted small" style="margin-bottom:0;">Upload supporting documents in the evidence section below.</p>
+                {% endif %}
+            
+            <div class="question-actions">
+                <button class="btn btn-primary" type="submit" {% if not assignment.is_editable_by_vendor %}disabled{% endif %}>
+                    <i class="fas fa-save"></i> Save answer
+                </button>
+                {% if response.last_saved_at %}
+                <span class="save-status">
+                    <i class="fas fa-check-circle"></i> Last saved {{ response.last_saved_at|date:"d M Y H:i" }}
+                </span>
+                {% endif %}
+            </div>
+            {% endwith %}
+        </form>
+
+        <!-- Evidence Section -->
+        <div class="evidence-section">
+            <div class="evidence-header">
+                <i class="fas fa-paperclip"></i> Supporting evidence
+            </div>
+            <form method="post" enctype="multipart/form-data" action="{% url 'vendor_data_collection:portal-evidence-upload' assignment.pk q.pk %}" class="evidence-upload">
+                {% csrf_token %}
+                <input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.doc,.docx" title="Choose an evidence file">
+                <input type="text" name="description" placeholder="Describe this evidence (optional)" class="form-control">
+                <button class="btn" {% if not assignment.is_editable_by_vendor %}disabled{% endif %}>
+                    <i class="fas fa-upload"></i> Upload
+                </button>
+            </form>
+            
+            {% if response %}
+            {% if response.evidence.all %}
+            <div class="evidence-list">
+                {% for evidence in response.evidence.all %}
+                <div class="evidence-item">
+                    <i class="fas fa-file"></i>
+                    <span><strong>{{ evidence.original_filename }}</strong> · {{ evidence.file_size|filesizeformat }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+
+    </div>
+    {% endfor %}
+
+    <!-- Submit Panel -->
+    {% if can_submit %}
+    <div class="submit-panel">
+        <div>
+            <h3>Submit your responses</h3>
+            <p>Once submitted, your answers will be locked. Make sure all required questions are completed before proceeding.</p>
+        </div>
+        <form method="post" action="{% url 'vendor_data_collection:portal-assignment-submit' assignment.pk %}" onsubmit="return confirm('Submit this assignment? You will not be able to edit it afterward unless it is reopened.');">
+            {% csrf_token %}
+            <button class="btn btn-primary" style="background:#15803d; border-color:#15803d;">
+                <i class="fas fa-check-circle"></i> Submit assignment
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
 </div>
-{% endwith %}
-{% endfor %}
-{% if can_submit %}<div class="panel"><h2 class="section-title">Submit your responses</h2><p class="muted">Once submitted, your answers will be locked. Make sure all required questions are completed.</p><form method="post" action="{% url 'vendor_data_collection:portal-assignment-submit' assignment.pk %}" onsubmit="return confirm('Submit this assignment? You will not be able to edit it afterward unless it is reopened.');">{% csrf_token %}<button class="btn btn-primary">Submit assignment</button></form></div>{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'js/vendor-table-response.js' %}" defer></script>
 {% endblock %}

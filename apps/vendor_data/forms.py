@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 from django.utils import timezone
 from .models import *
+from .table_questions import normalize_table_configuration, validate_table_response
 
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date", "class": "form-control"})
@@ -64,11 +65,17 @@ def add_bootstrap_classes(form):
             widget.attrs["class"] = f"{existing} {css_class}".strip()
 
         label = str(field.label or "").strip().lower()
-        if isinstance(field, forms.ModelChoiceField):
+        if isinstance(field, forms.ModelMultipleChoiceField):
+            if name == "plants":
+                field.queryset = field.queryset.exclude(name__iexact="Select plants")
+            else:
+                widget.attrs.setdefault("data-placeholder", f"Select {label}" if label else "Select options")
+        elif isinstance(field, forms.ModelChoiceField):
             field.empty_label = f"Select {label}" if label else "Select an option"
             widget.attrs.setdefault("data-placeholder", field.empty_label)
         elif isinstance(widget, forms.SelectMultiple):
-            widget.attrs.setdefault("data-placeholder", f"Select {label}" if label else "Select options")
+            if name != "plants":
+                widget.attrs.setdefault("data-placeholder", f"Select {label}" if label else "Select options")
         elif isinstance(widget, forms.Select) and hasattr(field, "choices"):
             choices = list(field.choices)
             prompt = f"Select {label}" if label else "Select an option"
@@ -142,7 +149,6 @@ class VendorForm(BootstrapFormMixin, forms.ModelForm):
         widgets = {
             "address": forms.Textarea(attrs={"rows": 3}),
             "notes": forms.Textarea(attrs={"rows": 3}),
-            "plants": forms.SelectMultiple(attrs={"data-placeholder": "Select plants"}),
         }
 
     def clean_vendor_code(self):
@@ -231,6 +237,8 @@ class VendorQuestionCategoryForm(BootstrapFormMixin, forms.ModelForm):
 class VendorQuestionForm(BootstrapFormMixin, forms.ModelForm):
     """Reusable question definition shown in the question library."""
 
+    table_configuration = forms.JSONField(required=False, widget=forms.HiddenInput)
+
     class Meta:
         model = VendorQuestion
         fields = [
@@ -242,6 +250,7 @@ class VendorQuestionForm(BootstrapFormMixin, forms.ModelForm):
             "help_text",
             "example",
             "is_required",
+            "table_configuration",
             "is_active",
         ]
         widgets = {
@@ -256,6 +265,19 @@ class VendorQuestionForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean_question_code(self):
         return self.cleaned_data["question_code"].strip().upper()
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("answer_type") == AnswerType.TABLE:
+            try:
+                cleaned["table_configuration"] = normalize_table_configuration(
+                    cleaned.get("table_configuration") or {}
+                )
+            except ValidationError as error:
+                self.add_error("table_configuration", error)
+        else:
+            cleaned["table_configuration"] = self.instance.table_configuration or {}
+        return cleaned
 
 # -----------------------------------------------------------------------------
 # Question sets
@@ -317,7 +339,6 @@ class VendorAssignmentForm(BootstrapFormMixin, forms.ModelForm):
         widgets = {
             "purpose": forms.Textarea(attrs={"rows": 2}),
             "due_at": DATETIME_INPUT,
-            "plants": forms.SelectMultiple(attrs={"data-placeholder": "Select applicable plants"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -569,6 +590,15 @@ class VendorResponseForm(BootstrapFormMixin, forms.ModelForm):
                 cleaned["answer_boolean"] = False
             elif raw in (None, ""):
                 cleaned["answer_boolean"] = None
+        elif answer_type == AnswerType.TABLE and self.assignment_question.table_configuration_snapshot:
+            try:
+                cleaned["answer_json"] = validate_table_response(
+                    self.assignment_question.table_configuration_snapshot,
+                    cleaned.get("answer_json"),
+                    previous=self.instance.answer_json,
+                )
+            except ValidationError as error:
+                self.add_error("answer_json", error)
 
         return cleaned
 

@@ -1,5 +1,11 @@
 {% extends "vendor_data_collection/base.html" %}
+{% load static %}
 {% block title %}{% if object %}Edit{% else %}Create{% endif %} Question | BRSR{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/vendor-table-builder.css' %}">
+{% endblock %}
 
 {% block vdc_content %}
 <div class="vdc-question">
@@ -18,6 +24,7 @@
 
   <form method="post" novalidate>
     {% csrf_token %}
+    {{ form.table_configuration }}
     <div class="form-layout">
       <div class="news-card">
         <section class="form-section">
@@ -27,6 +34,7 @@
           </div>
           <div class="row g-3">
             {% for field in form %}
+              {% if field.name != 'table_configuration' %}
               <div class="{% if field.name == 'question_text' or field.name == 'help_text' or field.name == 'example' %}col-12{% elif field.field.widget.input_type == 'checkbox' %}col-12{% else %}col-md-6{% endif %} {% if field.errors %}has-error{% endif %}">
                 {% if field.field.widget.input_type == 'checkbox' %}
                   <label class="check-panel" for="{{ field.id_for_label }}">
@@ -40,8 +48,63 @@
                 {% endif %}
                 {% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}
               </div>
+              {% endif %}
             {% endfor %}
           </div>
+        </section>
+
+        <section class="form-section" id="vendor-table-builder" hidden>
+          <div class="form-section-title">
+            <span class="step-number">02</span>
+            <div><h2>Table configuration</h2><p>Build the vendor table here. Select a cell to configure its behavior.</p></div>
+          </div>
+          {% if form.table_configuration.errors %}<div class="alert alert-danger">{{ form.table_configuration.errors }}</div>{% endif %}
+          <div class="vtb-title-row">
+            <label for="vtb-title">Table title <span class="muted small">(optional)</span></label>
+            <input id="vtb-title" name="table-title" type="text" maxlength="150" placeholder="e.g. Energy consumption details">
+          </div>
+          <div class="vtb-options-row">
+            <label class="vtb-check"><input type="checkbox" name="allow-add-rows"> Allow vendors to add rows</label>
+            <label class="vtb-check"><input type="checkbox" name="allow-remove-rows"> Allow vendors to remove rows they added</label>
+          </div>
+          <div class="vtb-toolbar" role="toolbar" aria-label="Table builder controls">
+            <button class="news-btn news-btn-outline" type="button" data-vtb-action="add-row"><i class="fas fa-plus"></i> Add row</button>
+            <button class="news-btn news-btn-outline" type="button" data-vtb-action="add-column"><i class="fas fa-columns"></i> Add column</button>
+            <button class="news-btn news-btn-outline" type="button" data-vtb-action="delete-row"><i class="fas fa-minus"></i> Delete selected row</button>
+            <button class="news-btn news-btn-outline" type="button" data-vtb-action="delete-column"><i class="fas fa-minus"></i> Delete selected column</button>
+            <button class="news-btn news-btn-outline" type="button" data-vtb-action="clear"><i class="fas fa-eraser"></i> Clear table</button>
+            <button class="news-btn news-btn-primary" type="button" data-vtb-action="preview"><i class="far fa-eye"></i> Preview</button>
+          </div>
+          <p class="vtb-hint">Edit headings and cell text directly. Select a cell to set it as a label, vendor input, or calculated value. Formulas support cell references, basic arithmetic, and SUM (for example <code>=SUM(B1:B3)</code>).</p>
+          <div class="vtb-grid-scroll"><table class="vtb-grid" aria-label="Editable table structure"></table></div>
+          <div class="vtb-cell-settings">
+            <div class="vtb-cell-empty">Select a table cell to configure it.</div>
+            <div class="vtb-column-control" hidden>
+              <label>Column heading<input name="column-label" type="text" maxlength="120"></label>
+            </div>
+            <div class="vtb-cell-controls" hidden>
+              <div class="vtb-settings-grid">
+                <label>Cell type
+                  <select name="cell-type"><option value="label">Fixed label</option><option value="input">Vendor input</option><option value="calculated">Calculated</option></select>
+                </label>
+                <div class="vtb-input-options" hidden>
+                  <label>Input type
+                    <select name="input-type"><option value="short_text">Short text</option><option value="number">Whole number</option><option value="decimal">Decimal</option><option value="date">Date</option><option value="yes_no">Yes / No</option><option value="dropdown">Dropdown</option></select>
+                  </label>
+                  <label class="vtb-check"><input name="cell-required" type="checkbox"> Required cell</label>
+                  <label class="vtb-choices" hidden>Dropdown choices <span class="muted small">One per line</span><textarea name="cell-choices" rows="3" placeholder="Option 1&#10;Option 2"></textarea></label>
+                </div>
+                <label class="vtb-cell-content-label"><span class="vtb-content-label">Fixed label text</span>
+                  <textarea name="cell-content" rows="2" placeholder="Edit the selected cell"></textarea>
+                </label>
+              </div>
+              <div class="vtb-formula-options" hidden><span class="muted small">Use cell references such as B1+B2 or =SUM(B1:B3). Calculated cells are read-only for vendors.</span></div>
+            </div>
+          </div>
+          <dialog class="vtb-preview-dialog">
+            <div class="vtb-dialog-head"><h3 class="vtb-preview-title">Table preview</h3><button type="button" class="news-btn news-btn-outline" data-vtb-action="close-preview">Close</button></div>
+            <div class="vtb-preview-grid vtb-grid-scroll"></div>
+          </dialog>
         </section>
         <div class="form-actions">
           <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:question-list' %}">Cancel</a>
@@ -61,28 +124,148 @@
     </div>
   </form>
 </div>
+
 <style>
-.vdc-question .form-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
-.vdc-question .news-card{background:#fff;border:1px solid #e5eaf0;border-radius:16px;box-shadow:0 4px 16px rgba(23,43,77,.045);overflow:hidden}
-.vdc-question .form-section{padding:27px 30px;border-bottom:1px solid #edf0f4}
-.vdc-question .form-section-title{display:flex;gap:13px;margin-bottom:22px}
-.vdc-question .form-section-title h2{font-size:16px;font-weight:700;margin:0 0 5px}
-.vdc-question .form-section-title p{font-size:12.5px;color:#7d8999;margin:0}
-.vdc-question .step-number{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:#eef4ff;color:#1647b8;font-weight:750}
-.vdc-question .field-label{display:block;margin:0 0 8px;color:#344256;font-size:12.5px;font-weight:650}
-.vdc-question input:not([type=checkbox]),.vdc-question select,.vdc-question textarea{width:100%;min-height:43px;padding:10px 12px;border:1px solid #dce3eb;border-radius:8px;background:#fff;color:#344256;font-size:13px}
-.vdc-question textarea{min-height:100px}
-.vdc-question .field-help{margin-top:6px;color:#7d8999;font-size:11.5px}
-.vdc-question .field-errors{margin-top:5px;color:#b42318;font-size:12px}
-.vdc-question .check-panel{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #e5eaf0;border-radius:10px;background:#fbfcfe}
-.vdc-question .form-actions{display:flex;justify-content:flex-end;gap:9px;padding:18px 30px}
-.vdc-question .form-layout>aside{position:sticky;top:18px}
-.vdc-question .news-card-head{padding:17px 19px;border-bottom:1px solid #edf0f4}
-.vdc-question .news-card-head h2{font-size:14px;margin:0}
-.vdc-question .news-card-body{padding:18px 19px}
-.vdc-question .status-note{display:flex;gap:9px;padding:11px;border-radius:9px;background:#eef4ff;color:#1e3a8a;font-size:11.5px;line-height:1.55}
-.vdc-question .status-note+.status-note{margin-top:10px}
-@media(max-width:850px){.vdc-question .form-layout{grid-template-columns:1fr}.vdc-question .form-layout>aside{position:static}}
-@media(max-width:576px){.vdc-question .form-section{padding:21px 17px}.vdc-question .form-actions{padding:16px 17px;flex-direction:column-reverse}.vdc-question .form-actions .news-btn{width:100%}}
+.vdc-question .form-layout{
+	display:grid;
+	grid-template-columns:minmax(0,1fr) 310px;
+	gap:22px;
+	align-items:start
+}
+ .vdc-question .news-card{
+	background:#fff;
+	border:1px solid #e5eaf0;
+	border-radius:16px;
+	box-shadow:0 4px 16px rgba(23,43,77,.045);
+	overflow:hidden
+}
+ .vdc-question .form-section{
+	padding:27px 30px;
+	border-bottom:1px solid #edf0f4
+}
+ .vdc-question .form-section-title{
+	display:flex;
+	gap:13px;
+	margin-bottom:22px
+}
+ .vdc-question .form-section-title h2{
+	font-size:16px;
+	font-weight:700;
+	margin:0 0 5px
+}
+ .vdc-question .form-section-title p{
+	font-size:12.5px;
+	color:#7d8999;
+	margin:0
+}
+ .vdc-question .step-number{
+	width:36px;
+	height:36px;
+	flex:none;
+	display:grid;
+	place-items:center;
+	border-radius:10px;
+	background:#eef4ff;
+	color:#1647b8;
+	font-weight:750
+}
+ .vdc-question .field-label{
+	display:block;
+	margin:0 0 8px;
+	color:#344256;
+	font-size:12.5px;
+	font-weight:650
+}
+ .vdc-question input:not([type=checkbox]),.vdc-question select,.vdc-question textarea{
+	width:100%;
+	min-height:43px;
+	padding:10px 12px;
+	border:1px solid #dce3eb;
+	border-radius:8px;
+	background:#fff;
+	color:#344256;
+	font-size:13px
+}
+ .vdc-question textarea{
+	min-height:100px
+}
+ .vdc-question .field-help{
+	margin-top:6px;
+	color:#7d8999;
+	font-size:11.5px
+}
+ .vdc-question .field-errors{
+	margin-top:5px;
+	color:#b42318;
+	font-size:12px
+}
+ .vdc-question .check-panel{
+	display:flex;
+	gap:10px;
+	align-items:flex-start;
+	padding:12px;
+	border:1px solid #e5eaf0;
+	border-radius:10px;
+	background:#fbfcfe
+}
+ .vdc-question .form-actions{
+	display:flex;
+	justify-content:flex-end;
+	gap:9px;
+	padding:18px 30px
+}
+ .vdc-question .form-layout>aside{
+	position:sticky;
+	top:18px
+}
+ .vdc-question .news-card-head{
+	padding:17px 19px;
+	border-bottom:1px solid #edf0f4
+}
+ .vdc-question .news-card-head h2{
+	font-size:14px;
+	margin:0
+}
+ .vdc-question .news-card-body{
+	padding:18px 19px
+}
+ .vdc-question .status-note{
+	display:flex;
+	gap:9px;
+	padding:11px;
+	border-radius:9px;
+	background:#eef4ff;
+	color:#1e3a8a;
+	font-size:11.5px;
+	line-height:1.55
+}
+ .vdc-question .status-note+.status-note{
+	margin-top:10px
+}
+ @media(max-width:850px){
+	.vdc-question .form-layout{
+		grid-template-columns:1fr
+	}
+	.vdc-question .form-layout>aside{
+		position:static
+	}
+}
+ @media(max-width:576px){
+	.vdc-question .form-section{
+		padding:21px 17px
+	}
+	.vdc-question .form-actions{
+		padding:16px 17px;
+		flex-direction:column-reverse
+	}
+	.vdc-question .form-actions .news-btn{
+		width:100%
+	}
+}
 </style>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'js/vendor-table-builder.js' %}" defer></script>
 {% endblock %}

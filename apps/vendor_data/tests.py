@@ -4,8 +4,12 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.organizations.models import Plant
+
 from .forms import (
     VendorAssignmentForm,
+    VendorAssignmentDetailsForm,
+    VendorForm,
     VendorQuestionSetItemFormSet,
 )
 from .models import (
@@ -19,6 +23,13 @@ from .models import (
     VendorQuestionCategory,
     VendorQuestionSet,
 )
+from .table_questions import (
+    build_table_presentation,
+    calculate_table_values,
+    validate_table_response,
+)
+from .views import _snapshot_question
+from django.core.exceptions import ValidationError
 
 
 class QuestionSetCreateViewTests(TestCase):
@@ -143,6 +154,31 @@ class AssignmentUpdateViewTests(TestCase):
             answer_type="SHORT_TEXT",
         )
 
+    def test_plant_selectors_have_no_placeholder(self):
+        Plant.objects.create(
+            name="Select plants",
+            code="PL-PLACEHOLDER",
+            address="",
+            pincode="000000",
+        )
+        Plant.objects.create(
+            name="Chakan",
+            code="CK",
+            address="",
+            pincode="000000",
+        )
+
+        for form in (VendorForm(), VendorAssignmentForm(), VendorAssignmentDetailsForm()):
+            self.assertIn("plants", form.fields)
+            self.assertNotIn("data-placeholder", form.fields["plants"].widget.attrs)
+            plant_names = form.fields["plants"].queryset.values_list("name", flat=True)
+            self.assertNotIn("Select plants", plant_names)
+            self.assertIn("Chakan", plant_names)
+            choice_values = [
+                str(value) for value, _label in form.fields["plants"].choices
+            ]
+            self.assertNotIn("", choice_values)
+
     def test_edit_form_matches_creation_fields_and_locks_assignment_identity(self):
         response = self.client.get(
             reverse(
@@ -203,3 +239,87 @@ class AssignmentUpdateViewTests(TestCase):
                 action=AssignmentAuditAction.UPDATED,
             ).exists()
         )
+
+
+class DynamicTableQuestionTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="table-admin", password="test-password", is_staff=True,
+        )
+        self.vendor = Vendor.objects.create(vendor_code="V-TABLE", vendor_name="Table Vendor")
+        self.category = VendorQuestionCategory.objects.create(name="Table", code="table")
+        self.configuration = {
+            "title": "Material usage",
+            "allow_add_rows": True,
+            "allow_remove_rows": True,
+            "columns": [
+                {"id": "col_item", "label": "Material"},
+                {"id": "col_qty", "label": "Quantity"},
+                {"id": "col_total", "label": "Double quantity"},
+            ],
+            "rows": [{
+                "id": "row_main",
+                "cells": [
+                    {"id": "cell_item", "type": "label", "value": "Steel"},
+                    {"id": "cell_qty", "type": "input", "input_type": "number", "required": True},
+                    {"id": "cell_total", "type": "calculated", "value": "", "formula": "=B1*2"},
+                ],
+            }],
+        }
+
+    def test_calculated_values_are_server_recomputed(self):
+        answer = validate_table_response(
+            self.configuration,
+            {"rows": [{"id": "row_main", "values": {"col_qty": "3"}}]},
+            require_required=True,
+        )
+        self.assertEqual(answer["rows"][0]["values"], {"col_qty": "3"})
+        calculated = calculate_table_values(self.configuration, answer)
+        self.assertEqual(calculated[("row_main", "col_total")], "6")
+        presentation = build_table_presentation(self.configuration, answer)
+        self.assertEqual(presentation["rows"][0]["cells"][2]["answer"], "6")
+
+    def test_required_cells_and_fixed_labels_are_validated(self):
+        with self.assertRaises(ValidationError):
+            validate_table_response(self.configuration, {"rows": [{"id": "row_main", "values": {}}]}, require_required=True)
+        with self.assertRaises(ValidationError):
+            validate_table_response(self.configuration, {"rows": [{"id": "row_main", "values": {"col_item": "Tampered"}}]})
+
+    def test_dynamic_rows_must_use_configured_template_shape(self):
+        answer = validate_table_response(
+            self.configuration,
+            {"rows": [
+                {"id": "row_main", "values": {"col_qty": "2"}},
+                {"id": "dyn_8f2f6605-3ea8-4e6d-8ff0-6e21e408216f", "template_row_id": "row_main", "values": {"col_qty": "4"}},
+            ]},
+        )
+        self.assertEqual(len(answer["rows"]), 2)
+        with self.assertRaises(ValidationError):
+            validate_table_response(
+                self.configuration,
+                {"rows": [{"id": "row_main", "values": {}}, {"id": "dyn_8f2f6605-3ea8-4e6d-8ff0-6e21e408216f", "template_row_id": "wrong", "values": {}}]},
+            )
+
+    def test_question_and_assignment_store_independent_configuration(self):
+        question = VendorQuestion.objects.create(
+            question_code="TABLE-01", question_text="Enter materials", category=self.category,
+            answer_type="TABLE", table_configuration=self.configuration,
+        )
+        assignment = VendorAssignment.objects.create(
+            assignment_code="AS-TABLE-001", vendor=self.vendor, title="Table assignment",
+            reporting_year="2025-26", due_at=timezone.now() + timedelta(days=3),
+            assigned_by=self.user,
+        )
+        snapshot = _snapshot_question(question, assignment, 0)
+        original_title = snapshot.table_configuration_snapshot["title"]
+        question.table_configuration = {**self.configuration, "title": "Later edit"}
+        question.save(update_fields=["table_configuration", "updated_at"])
+        snapshot.refresh_from_db()
+        self.assertEqual(snapshot.table_configuration_snapshot["title"], original_title)
+
+    def test_question_create_screen_contains_table_configuration_builder(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("vendor_data_collection:question-create"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Table configuration")
+        self.assertContains(response, "vendor-table-builder.js")
