@@ -262,6 +262,11 @@ class VendorQuestionForm(BootstrapFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["category"].queryset = VendorQuestionCategory.objects.filter(is_active=True)
+        self.fields["answer_type"].choices = [
+            (value, label)
+            for value, label in self.fields["answer_type"].choices
+            if value != AnswerType.FILE
+        ]
 
     def clean_question_code(self):
         return self.cleaned_data["question_code"].strip().upper()
