@@ -568,7 +568,7 @@
                                 {% for contact in available_contacts %}
                                     <label class="contact-option">
                                         <input type="checkbox" name="contacts" value="{{ contact.pk }}"
-                                               {% if contact.pk in selected_contact_ids %}checked{% endif %}>
+                                               {% if contact.pk in selected_contact_ids or select_all_contacts_by_default %}checked{% endif %}>
                                         <span class="contact-option-details">
                                             {{ contact.full_name }}
                                             {% if contact.is_primary %}<span class="contact-primary-badge">Primary</span>{% endif %}
@@ -584,7 +584,7 @@
                             </div>
                             <div class="field-help" id="contact-load-status" role="status" aria-live="polite"></div>
                             <div class="field-help">
-                                <i class="fas fa-info-circle me-1"></i>If no contact is selected, the primary active contact (or first active contact) is selected automatically.
+                                <i class="fas fa-info-circle me-1"></i>All active vendor contacts are selected by default. Clear any contacts that should not receive this assignment.
                             </div>
                         </div>
                     </section>
@@ -692,6 +692,7 @@
         checkbox.type = "checkbox";
         checkbox.name = "contacts";
         checkbox.value = String(contact.id);
+        checkbox.checked = true;
         label.appendChild(checkbox);
 
         const details = document.createElement("span");

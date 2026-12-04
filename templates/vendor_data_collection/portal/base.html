@@ -1,0 +1,40 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>{% block title %}Vendor Portal | BRSR{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/vendor-portal.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="vendor-portal-site">
+  <header class="vp-site-header">
+    <a class="vp-brand" href="{% if request.user.is_authenticated %}{% url 'vendor_data_collection:portal-dashboard' %}{% else %}{% url 'vendor_data_collection:portal-login' %}{% endif %}" aria-label="Vendor Portal home">
+      <span class="vp-brand-mark">B</span>
+      <span><strong>BRSR</strong><small>Vendor Portal</small></span>
+    </a>
+    {% if request.user.is_authenticated %}
+      <nav class="vp-header-nav" aria-label="Vendor portal navigation">
+        <a href="{% url 'vendor_data_collection:portal-dashboard' %}">My assessments</a>
+        <span class="vp-user-name">{{ request.user.get_full_name|default:request.user.email }}</span>
+        <form method="post" action="{% url 'vendor_data_collection:portal-logout' %}">{% csrf_token %}<button class="vp-logout" type="submit">Sign out</button></form>
+      </nav>
+    {% else %}
+      <span class="vp-secure-label">Secure vendor workspace</span>
+    {% endif %}
+  </header>
+  <main class="vp-main">
+    {% if messages %}
+      <div class="vp-messages" aria-live="polite">
+        {% for message in messages %}<div class="vp-message {{ message.tags }}">{{ message }}</div>{% endfor %}
+      </div>
+    {% endif %}
+    {% block vdc_content %}{% endblock %}
+  </main>
+  <footer class="vp-footer">BRSR Vendor Data Collection</footer>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

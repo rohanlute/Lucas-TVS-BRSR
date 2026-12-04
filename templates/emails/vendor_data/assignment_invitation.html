@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#f4f6fb;font-family:Arial,sans-serif;color:#1f2937">
+  <div style="max-width:620px;margin:0 auto;padding:28px;background:#fff;border:1px solid #e5eaf0;border-radius:12px">
+    <h1 style="margin:0 0 16px;font-size:22px;color:#163d91">{% if is_update %}Vendor assessment updated{% else %}Vendor data assessment assigned{% endif %}</h1>
+    <p>Hello {{ contact.full_name }},</p>
+    <p>You have been assigned an assessment for <strong>{{ assignment.vendor.vendor_name }}</strong>.</p>
+    <p><strong>Assignment:</strong> {{ assignment.title }} ({{ assignment.assignment_code }})<br>
+       <strong>Due:</strong> {{ assignment.due_at|date:"d M Y, H:i" }}</p>
+    <p>Your portal login email is <strong>{{ login_email }}</strong>.</p>
+    <p>Portal username: <strong>{{ portal_username }}</strong></p>
+    {% if portal_password %}
+      <p>Your system-generated vendor portal password is:</p>
+      <p style="padding:12px 14px;background:#f4f7fb;border:1px solid #e5eaf0;border-radius:8px;font-family:monospace;font-size:16px"><strong>{{ portal_password }}</strong></p>
+    {% else %}
+      <p>Your existing portal password remains unchanged.</p>
+    {% endif %}
+    <p><a href="{{ portal_url }}">Open the vendor portal</a></p>
+    <p><a href="{{ assignment_url }}">Go directly to this assignment</a></p>
+  </div>
+</body>
+</html>

@@ -5,6 +5,8 @@ from . import views
 app_name = 'vendor_data_collection'
 
 urlpatterns = [
+    path('portal/login/', views.VendorPortalLoginView.as_view(), name='portal-login'),
+    path('portal/logout/', views.VendorPortalLogoutView.as_view(), name='portal-logout'),
     # Internal dashboard and vendor directory
     path('', views.VendorDashboardView.as_view(), name='dashboard'),
     path('vendors/', views.VendorListView.as_view(), name='vendor-list'),

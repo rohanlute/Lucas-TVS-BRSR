@@ -3,33 +3,13 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
-
 from apps.organizations.models import Plant
-
-from .forms import (
-    VendorAssignmentForm,
-    VendorAssignmentDetailsForm,
-    VendorForm,
-    VendorQuestionSetItemFormSet,
-)
-from .models import (
-    AssignmentAuditAction,
-    Vendor,
-    VendorAssignment,
-    VendorAssignmentContact,
-    VendorAssignmentQuestion,
-    VendorContact,
-    VendorQuestion,
-    VendorQuestionCategory,
-    VendorQuestionSet,
-)
-from .table_questions import (
-    build_table_presentation,
-    calculate_table_values,
-    validate_table_response,
-)
+from .forms import *
+from .models import *
+from .table_questions import *
 from .views import _snapshot_question
 from django.core.exceptions import ValidationError
+from unittest.mock import patch
 
 
 class QuestionSetCreateViewTests(TestCase):
@@ -323,3 +303,209 @@ class DynamicTableQuestionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Table configuration")
         self.assertContains(response, "vendor-table-builder.js")
+
+
+class VendorPortalInvitationTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_user(
+            username="invite-admin", password="test-password", is_staff=True,
+        )
+        self.vendor = Vendor.objects.create(vendor_code="V-INVITE", vendor_name="Invite Vendor")
+        self.contact = VendorContact.objects.create(
+            vendor=self.vendor, full_name="Portal Contact", email="portal@example.com",
+        )
+        self.assignment = VendorAssignment.objects.create(
+            assignment_code="AS-INVITE-001", vendor=self.vendor, title="BRSR Assessment",
+            reporting_year="2025-26", due_at=timezone.now() + timedelta(days=7),
+            assigned_by=self.admin,
+        )
+        self.link = VendorAssignmentContact.objects.create(
+            assignment=self.assignment, vendor_contact=self.contact,
+        )
+
+    def test_internal_session_is_redirected_to_vendor_login_with_assignment_return_path(self):
+        self.client.force_login(self.admin)
+        assignment_url = reverse(
+            "vendor_data_collection:portal-assignment-detail", kwargs={"pk": self.assignment.pk},
+        )
+        response = self.client.get(assignment_url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("vendor_data_collection:portal-login"), response.url)
+        self.assertIn("next=", response.url)
+        login_page = self.client.get(response.url)
+        self.assertEqual(login_page.status_code, 200)
+        self.assertNotContains(login_page, "nxl-navigation")
+
+    @patch("apps.vendor_data.invitations.EmailService.send_email", return_value=True)
+    def test_assignment_invitation_emails_generated_portal_password(self, send_email):
+        from .invitations import send_assignment_invitation
+
+        sent = send_assignment_invitation(
+            self.link.pk,
+            "http://testserver/vendor_data/portal/",
+            "http://testserver/vendor_data/portal/assignments/1/",
+        )
+        self.assertTrue(sent)
+        self.contact.refresh_from_db()
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.invitation_status, "SENT")
+        self.assertEqual(self.contact.user.email, self.contact.email)
+        self.assertTrue(self.contact.user.is_active)
+        self.assertTrue(self.contact.user.has_usable_password())
+
+        email_context = send_email.call_args.kwargs["context"]
+        self.assertEqual(email_context["login_email"], self.contact.email)
+        self.assertTrue(email_context["portal_password"])
+        self.assertTrue(self.contact.user.check_password(email_context["portal_password"]))
+        self.assertIn(email_context["portal_password"], send_email.call_args.kwargs["message"])
+
+        existing_password_hash = self.contact.user.password
+        sent = send_assignment_invitation(
+            self.link.pk,
+            "http://testserver/vendor_data/portal/login/",
+            "http://testserver/vendor_data/portal/assignments/1/",
+            is_update=True,
+        )
+        self.assertTrue(sent)
+        self.contact.user.refresh_from_db()
+        self.assertEqual(self.contact.user.password, existing_password_hash)
+        update_context = send_email.call_args.kwargs["context"]
+        self.assertEqual(update_context["portal_password"], "")
+        self.assertTrue(update_context["is_update"])
+
+    @patch("apps.vendor_data.invitations.EmailService.send_email", return_value=True)
+    def test_existing_linked_account_is_preserved_and_contact_gets_separate_vendor_login(self, send_email):
+        from .invitations import send_assignment_invitation
+
+        other_vendor = Vendor.objects.create(vendor_code="V-OLD", vendor_name="Other Vendor")
+        other_contact = VendorContact.objects.create(
+            vendor=other_vendor, full_name="Existing Account Contact", email=self.contact.email,
+        )
+        existing_user = get_user_model().objects.create_user(
+            username="existing-contact-user", email=self.contact.email, password="Existing-Account-Password-100!",
+        )
+        other_contact.user = existing_user
+        other_contact.save(update_fields=["user", "updated_at"])
+
+        self.assertTrue(send_assignment_invitation(
+            self.link.pk,
+            "http://testserver/vendor_data/portal/login/",
+            "http://testserver/vendor_data/portal/assignments/1/",
+        ))
+        self.contact.refresh_from_db()
+        self.assertNotEqual(self.contact.user_id, existing_user.pk)
+        self.assertTrue(existing_user.check_password("Existing-Account-Password-100!"))
+        credentials = send_email.call_args.kwargs["context"]
+        self.assertEqual(credentials["login_email"], self.contact.email)
+        self.assertEqual(credentials["portal_username"], self.contact.user.username)
+        self.assertTrue(self.contact.user.check_password(credentials["portal_password"]))
+
+        response = self.client.post(reverse("vendor_data_collection:portal-login"), {
+            "username": credentials["portal_username"],
+            "password": credentials["portal_password"],
+        })
+        self.assertRedirects(response, reverse("vendor_data_collection:portal-dashboard"))
+
+    @patch("apps.vendor_data.invitations.EmailService.send_email", return_value=True)
+    def test_vendor_can_sign_in_with_emailed_password_and_start_assessment(self, send_email):
+        from .invitations import send_assignment_invitation
+
+        send_assignment_invitation(
+            self.link.pk,
+            "http://testserver/vendor_data/portal/",
+            "http://testserver/vendor_data/portal/assignments/1/",
+        )
+        password = send_email.call_args.kwargs["context"]["portal_password"]
+        self.assertTrue(password)
+        self.contact.refresh_from_db()
+        self.assertTrue(self.contact.user.is_active)
+        self.assertTrue(self.contact.user.check_password(password))
+        login_page = self.client.get(reverse("vendor_data_collection:portal-login"))
+        self.assertContains(login_page, "Sign in to your portal")
+        self.assertNotContains(login_page, "nxl-navigation")
+        portal_path = reverse("vendor_data_collection:portal-dashboard")
+        login_response = self.client.post(reverse("vendor_data_collection:portal-login"), {
+            "username": self.contact.email,
+            "password": password,
+            "next": portal_path,
+        })
+        self.assertRedirects(login_response, portal_path)
+        dashboard = self.client.get(portal_path)
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertContains(dashboard, "Start assessment")
+
+    @patch("apps.vendor_data.invitations.send_assignment_invitation")
+    def test_assignment_update_queues_an_invitation_for_every_contact(self, send_invitation):
+        self.client.force_login(self.admin)
+        second_contact = VendorContact.objects.create(
+            vendor=self.vendor, full_name="Second Contact", email="second@example.com",
+        )
+        due_at = timezone.localtime(timezone.now() + timedelta(days=10))
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("vendor_data_collection:assignment-update", kwargs={"pk": self.assignment.pk}),
+                {
+                    "title": "Updated assessment",
+                    "assignment_code": self.assignment.assignment_code,
+                    "vendor": str(self.vendor.pk),
+                    "purpose": "Updated purpose",
+                    "reporting_year": self.assignment.reporting_year,
+                    "reporting_period_type": self.assignment.reporting_period_type,
+                    "reporting_period_label": "FY 2025-26",
+                    "due_at": due_at.strftime("%Y-%m-%dT%H:%M"),
+                    "allow_shared_access": "on",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(send_invitation.call_count, 2)
+        second_link = VendorAssignmentContact.objects.get(
+            assignment=self.assignment, vendor_contact=second_contact,
+        )
+        queued_link_ids = {call.args[0] for call in send_invitation.call_args_list}
+        self.assertEqual(queued_link_ids, {self.link.pk, second_link.pk})
+
+    @patch("apps.vendor_data.invitations.send_assignment_invitation")
+    def test_assignment_creation_queues_invitations_for_all_contacts_by_default(self, send_invitation):
+        category = VendorQuestionCategory.objects.create(name="Invite questions", code="invite-q")
+        question = VendorQuestion.objects.create(
+            question_code="INV-001", question_text="Report the value", category=category,
+        )
+        question_set = VendorQuestionSet.objects.create(
+            name="Invite set", code="invite-set", created_by=self.admin,
+        )
+        VendorQuestionSetItem.objects.create(question_set=question_set, question=question)
+        second_contact = VendorContact.objects.create(
+            vendor=self.vendor, full_name="Second Contact", email="second@example.com",
+        )
+        self.client.force_login(self.admin)
+        due_at = timezone.localtime(timezone.now() + timedelta(days=10))
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("vendor_data_collection:assignment-create"),
+                {
+                    "title": "Created assessment",
+                    "assignment_code": "AS-INVITE-002",
+                    "vendor": str(self.vendor.pk),
+                    "purpose": "",
+                    "reporting_year": "2026-27",
+                    "reporting_period_type": "ANNUAL",
+                    "reporting_period_label": "FY 2026-27",
+                    "due_at": due_at.strftime("%Y-%m-%dT%H:%M"),
+                    "question_set": str(question_set.pk),
+                    "allow_shared_access": "on",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(send_invitation.call_count, 2)
+        contact_links = VendorAssignmentContact.objects.filter(
+            assignment__assignment_code="AS-INVITE-002",
+        )
+        self.assertEqual(contact_links.count(), 2)
+        self.assertEqual(
+            {call.args[0] for call in send_invitation.call_args_list},
+            set(contact_links.values_list("pk", flat=True)),
+        )
+        self.assertSetEqual(
+            set(contact_links.values_list("vendor_contact_id", flat=True)),
+            {self.contact.pk, second_contact.pk},
+        )

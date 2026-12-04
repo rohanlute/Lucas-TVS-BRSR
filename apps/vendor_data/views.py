@@ -2,15 +2,18 @@ import hashlib
 import json
 import uuid
 from datetime import date
+from urllib.parse import urlencode
 from django.contrib import messages
+from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import (
     TemplateView, ListView, DetailView, CreateView, UpdateView, DeleteView, FormView, View
 )
@@ -28,7 +31,7 @@ class InternalAccessMixin(LoginRequiredMixin, UserPassesTestMixin):
 
 
 class VendorPortalAccessMixin(LoginRequiredMixin):
-    login_url = 'login'
+    login_url = 'vendor_data_collection:portal-login'
 
     def get_vendor_contact(self):
         contact = getattr(self.request.user, 'brsr_vendor_contact', None)
@@ -37,8 +40,70 @@ class VendorPortalAccessMixin(LoginRequiredMixin):
         return contact
 
     def dispatch(self, request, *args, **kwargs):
-        self.vendor_contact = self.get_vendor_contact() if request.user.is_authenticated else None
+        self.vendor_contact = None
+        if request.user.is_authenticated:
+            contact = getattr(request.user, 'brsr_vendor_contact', None)
+            if not contact or not contact.is_active:
+                messages.info(request, 'Sign in with the email and password for your vendor contact account to open this assessment.')
+                login_url = reverse('vendor_data_collection:portal-login')
+                query = urlencode({'next': request.get_full_path()})
+                return redirect(f'{login_url}?{query}')
+            self.vendor_contact = contact
         return super().dispatch(request, *args, **kwargs)
+
+
+class VendorPortalLoginView(View):
+    template_name = 'vendor_data_collection/portal/login.html'
+
+    def get(self, request):
+        if request.user.is_authenticated:
+            contact = getattr(request.user, 'brsr_vendor_contact', None)
+            if contact and contact.is_active:
+                return redirect('vendor_data_collection:portal-dashboard')
+        return render(request, self.template_name, {'next_url': request.GET.get('next', '')})
+
+    def post(self, request):
+        login_name = (request.POST.get('username') or '').strip()
+        password = request.POST.get('password') or ''
+        username = login_name
+        if '@' in login_name:
+            User = get_user_model()
+            vendor_matches = list(User.objects.filter(
+                email__iexact=login_name,
+                brsr_vendor_contact__is_active=True,
+            ).order_by('pk')[:2])
+            if len(vendor_matches) == 1:
+                username = vendor_matches[0].username
+            else:
+                matches = User.objects.filter(email__iexact=login_name)
+                if matches.count() == 1:
+                    username = matches.values_list('username', flat=True).first()
+                else:
+                    username = ''
+        user = authenticate(request, username=username, password=password) if username else None
+        contact = getattr(user, 'brsr_vendor_contact', None) if user else None
+        if not user or not user.is_active or not contact or not contact.is_active:
+            messages.error(request, 'Enter the email and password registered for your vendor portal account.')
+            return render(request, self.template_name, {'next_url': request.POST.get('next', ''), 'login_name': login_name})
+
+        login(request, user)
+        user.is_online = True
+        user.save(update_fields=['is_online'])
+        next_url = request.POST.get('next', '')
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            return redirect(next_url)
+        return redirect('vendor_data_collection:portal-dashboard')
+
+
+class VendorPortalLogoutView(View):
+    def post(self, request):
+        if request.user.is_authenticated:
+            request.user.is_online = False
+            request.user.save(update_fields=['is_online'])
+        logout(request)
+        return redirect('vendor_data_collection:portal-login')
 
 
 def _record_assignment_audit(assignment, action, user, old=None, new=None, reason=''):
@@ -86,6 +151,33 @@ def _contact_can_access_assignment(contact, assignment):
     return VendorAssignmentContact.objects.filter(
         assignment=assignment, vendor_contact=contact, is_active=True
     ).exists()
+
+
+def _ensure_active_vendor_contacts_linked(assignment):
+    """Make every active vendor contact a participant in this assignment."""
+    contacts = VendorContact.objects.filter(vendor=assignment.vendor, is_active=True).order_by("pk")
+    has_coordinator = assignment.contacts.filter(is_primary_coordinator=True).exists()
+    for contact in contacts:
+        link, created = VendorAssignmentContact.objects.get_or_create(
+            assignment=assignment,
+            vendor_contact=contact,
+            defaults={
+                "is_primary_coordinator": not has_coordinator,
+                "can_edit": True,
+                "can_submit": True,
+                "is_active": True,
+            },
+        )
+        if created and not has_coordinator:
+            has_coordinator = True
+        elif not created and not link.is_active:
+            link.is_active = True
+            link.can_edit = True
+            link.can_submit = True
+            if not has_coordinator:
+                link.is_primary_coordinator = True
+                has_coordinator = True
+            link.save(update_fields=["is_active", "can_edit", "can_submit", "is_primary_coordinator", "updated_at"])
 
 
 def _response_answer_snapshot(response):
@@ -436,9 +528,7 @@ class AssignmentCreateView(InternalAccessMixin, CreateView):
                 contact_ids = self.request.POST.getlist('contacts')
                 contacts = VendorContact.objects.filter(vendor=assignment.vendor, is_active=True, pk__in=contact_ids)
                 if not contacts.exists():
-                    contacts = VendorContact.objects.filter(vendor=assignment.vendor, is_active=True, is_primary=True)
-                if not contacts.exists():
-                    contacts = VendorContact.objects.filter(vendor=assignment.vendor, is_active=True)[:1]
+                    contacts = VendorContact.objects.filter(vendor=assignment.vendor, is_active=True)
                 for index, contact in enumerate(contacts):
                     VendorAssignmentContact.objects.create(
                         assignment=assignment, vendor_contact=contact,
@@ -446,6 +536,8 @@ class AssignmentCreateView(InternalAccessMixin, CreateView):
                     )
                 _record_assignment_audit(assignment, AssignmentAuditAction.CREATED, self.request.user, new={'status': assignment.status, 'question_count': len(source_questions)})
             self.object = assignment
+            from .invitations import queue_assignment_invitations
+            queue_assignment_invitations(assignment, self.request)
             messages.success(self.request, 'Assignment created and question snapshots generated.')
             return redirect(self.get_success_url())
         except ValidationError:
@@ -460,6 +552,7 @@ class AssignmentCreateView(InternalAccessMixin, CreateView):
             for contact_id in self.request.POST.getlist('contacts')
             if contact_id.isdigit()
         }
+        context['select_all_contacts_by_default'] = self.request.method == 'GET' and bool(vendor_id)
         return context
 
     def get_success_url(self):
@@ -487,6 +580,7 @@ class AssignmentUpdateView(InternalAccessMixin, UpdateView):
                 assignment.refresh_status_from_dates(save=False)
             assignment.save()
             form.save_m2m()
+            _ensure_active_vendor_contacts_linked(assignment)
             new_values = self._details_snapshot(assignment)
             if old_values != new_values:
                 _record_assignment_audit(
@@ -498,6 +592,8 @@ class AssignmentUpdateView(InternalAccessMixin, UpdateView):
                 )
 
         self.object = assignment
+        from .invitations import queue_assignment_invitations
+        queue_assignment_invitations(assignment, self.request, is_update=True)
         messages.success(self.request, 'Assignment details updated.')
         return redirect(self.get_success_url())
 
@@ -715,6 +811,11 @@ class VendorPortalDashboardView(VendorPortalAccessMixin, ListView):
             contacts__vendor_contact=self.vendor_contact,
             contacts__is_active=True,
         ).exclude(status=AssignmentStatus.CANCELLED).distinct().prefetch_related('assigned_questions')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['vendor_contact'] = self.vendor_contact
+        return context
 
 
 class VendorPortalAssignmentDetailView(VendorPortalAccessMixin, DetailView):
