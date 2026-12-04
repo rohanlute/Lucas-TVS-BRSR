@@ -20,6 +20,7 @@ from django.views.generic import (
 from .models import *
 from .forms import *
 from .table_questions import build_table_presentation, validate_table_response
+from .dashboard_analytics import *
 
 class InternalAccessMixin(LoginRequiredMixin, UserPassesTestMixin):
     """Replace test_func with the project's granular permission checks if needed."""
@@ -199,16 +200,19 @@ class VendorDashboardView(InternalAccessMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        assignments = VendorAssignment.objects.select_related('vendor')
+        year = self.request.GET.get('year', '').strip()
+        category = self.request.GET.get('category', '').strip()
+        if category not in VendorCategory.values:
+            category = ''
+        context.update(build_dashboard_analytics(year, category))
         context.update({
-            'total_vendors': Vendor.objects.count(),
-            'active_vendors': Vendor.objects.filter(is_active=True).count(),
-            'total_assignments': assignments.count(),
-            'pending_assignments': assignments.filter(status__in=[AssignmentStatus.ASSIGNED, AssignmentStatus.IN_PROGRESS, AssignmentStatus.OVERDUE]).count(),
-            'submitted_assignments': assignments.filter(status=AssignmentStatus.SUBMITTED).count(),
-            'overdue_assignments': assignments.filter(status=AssignmentStatus.OVERDUE).count(),
-            'recent_assignments': assignments.order_by('-created_at')[:8],
-            'recent_submissions': VendorSubmission.objects.select_related('assignment__vendor', 'submitted_by_contact')[:8],
+            'selected_year': year,
+            'selected_category': category,
+            'vendor_categories': VendorCategory.choices,
+            'available_years': list(
+                VendorAssignment.objects.order_by('-reporting_year')
+                .values_list('reporting_year', flat=True).distinct()
+            ),
         })
         return context
 

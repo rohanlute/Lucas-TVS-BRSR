@@ -1,18 +1,321 @@
 {% extends "vendor_data_collection/base.html" %}
-{% block title %}Vendor Data Collection | BRSR{% endblock %}
+{% block title %}Vendor Analytics | BRSR{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+.vdc .an-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
+.vdc .an-filters select{height:38px;min-width:150px;border:1px solid var(--vdc-border-strong);border-radius:10px;padding:0 10px;font-size:13px;background:#fff;color:#344256}
+.vdc .an-filters .stamp{margin-left:auto;font-size:12px;color:var(--vdc-muted)}
+
+/* grid */
+.vdc .an-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.vdc .an-grid>.panel{margin:0;min-width:0}
+.vdc .c3{grid-column:span 3}.vdc .c4{grid-column:span 4}.vdc .c5{grid-column:span 5}
+.vdc .c6{grid-column:span 6}.vdc .c7{grid-column:span 7}.vdc .c8{grid-column:span 8}.vdc .c12{grid-column:span 12}
+.vdc .an-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 16px}
+.vdc .an-title h2{margin:0;font-size:15px}
+.vdc .an-title span{font-size:12px;color:var(--vdc-muted)}
+
+/* KPI cards */
+.vdc .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.vdc .kpi{background:#fff;border:1px solid #e5eaf0;border-radius:16px;box-shadow:0 4px 16px rgba(23,43,77,.045);padding:16px 16px 14px;min-height:122px;display:flex;flex-direction:column}
+.vdc .kpi .k-label{font-size:12px;color:var(--vdc-muted);font-weight:600}
+.vdc .kpi .k-value{font-size:28px;font-weight:750;letter-spacing:-.5px;color:var(--vdc-heading);line-height:1.15;margin:8px 0 2px}
+.vdc .kpi .k-value small{font-size:15px;font-weight:650;color:var(--vdc-muted);margin-left:2px}
+.vdc .kpi .k-sub{font-size:12px;color:var(--vdc-muted);margin-top:auto}
+.vdc .kpi.alert .k-value{color:var(--vdc-danger)}
+.vdc .kpi .meter{margin:6px 0 8px}
+
+/* meters */
+.vdc .meter{height:7px;background:#edf0f5;border-radius:99px;overflow:hidden}
+.vdc .meter i{display:block;height:100%;border-radius:inherit;background:var(--vdc)}
+.vdc .meter.good i{background:#16a34a}.vdc .meter.mid i{background:#d97706}.vdc .meter.low i{background:#dc2626}
+.vdc .meter.danger i{background:#dc2626}.vdc .meter.danger-soft i{background:#f87171}
+.vdc .meter.warning i{background:#f59e0b}.vdc .meter.info i{background:#60a5fa}.vdc .meter.muted i{background:#cbd5e1}
+.vdc .meter.a i{background:#93b4f5}.vdc .meter.b i{background:#4f82e8}.vdc .meter.c i{background:#16a34a}
+
+/* donut */
+.vdc .donut-wrap{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.vdc .donut{position:relative;width:176px;height:176px;flex:none}
+.vdc .donut svg{width:100%;height:100%;transform:none}
+.vdc .donut .track{stroke:#edf0f5}
+.vdc .donut .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.vdc .donut .center b{font-size:28px;color:var(--vdc-heading);line-height:1}
+.vdc .donut .center span{font-size:11px;color:var(--vdc-muted);margin-top:4px}
+.vdc .legend{display:grid;gap:9px;flex:1;min-width:150px}
+.vdc .legend div{display:flex;align-items:center;gap:8px;font-size:13px}
+.vdc .legend i{width:10px;height:10px;border-radius:3px;flex:none}
+.vdc .legend em{margin-left:auto;font-style:normal;font-weight:700;color:var(--vdc-heading)}
+.vdc .legend small{color:var(--vdc-muted);width:36px;text-align:right}
+
+/* trend bars */
+.vdc .trend{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;height:190px;align-items:end;padding-top:8px;border-bottom:1px solid var(--vdc-border)}
+.vdc .trend .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.vdc .trend .bars{display:flex;gap:5px;align-items:flex-end;justify-content:center;height:100%}
+.vdc .trend .bar{width:100%;max-width:26px;border-radius:6px 6px 0 0;min-height:2px;position:relative}
+.vdc .trend .bar.created{background:#93b4f5}.vdc .trend .bar.submitted{background:#16a34a}
+.vdc .trend .bar b{position:absolute;top:-17px;left:0;right:0;text-align:center;font-size:11px;color:#5d6878;font-weight:650}
+.vdc .trend-x{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:8px;text-align:center;font-size:12px;color:var(--vdc-muted)}
+.vdc .key{display:flex;gap:16px;font-size:12px;color:var(--vdc-muted)}
+.vdc .key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* rows with meters */
+.vdc .rows{display:grid;gap:14px}
+.vdc .rrow .rhead{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:6px}
+.vdc .rrow .rhead span:first-child{font-weight:600;color:#253047;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vdc .rrow .rhead span:last-child{color:var(--vdc-muted);white-space:nowrap;font-size:12px}
+.vdc .rrow .rhead b{color:var(--vdc-heading)}
+
+/* insights */
+.vdc .insights{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.vdc .insights li{padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;border:1px solid transparent}
+.vdc .insights .danger{background:var(--vdc-danger-bg);border-color:var(--vdc-danger-border);color:#8f1d14}
+.vdc .insights .warning{background:var(--vdc-warning-bg);border-color:#f6d49b;color:#8a4310}
+.vdc .insights .info{background:#eef5ff;border-color:#dbe8ff;color:#1d4ed8}
+.vdc .insights .success{background:var(--vdc-success-bg);border-color:#bfe6cc;color:var(--vdc-success)}
+
+/* engagement mini stats */
+.vdc .mini{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px}
+.vdc .mini div{background:#fafbfc;border:1px solid var(--vdc-border);border-radius:10px;padding:10px 12px}
+.vdc .mini b{display:block;font-size:19px;color:var(--vdc-heading);line-height:1.2}
+.vdc .mini span{font-size:11px;color:var(--vdc-muted)}
+
+/* table bits */
+.vdc .cellprog{display:flex;align-items:center;gap:8px;min-width:130px}
+.vdc .cellprog .meter{flex:1}
+.vdc .cellprog small{font-size:11px;color:var(--vdc-muted);width:34px;text-align:right}
+.vdc .badge-info{background:#eaf1ff;color:var(--vdc)}
+.vdc .feed{display:grid}
+.vdc .feed .item{padding:11px 0;border-bottom:1px solid #edf0f5;font-size:13px}
+.vdc .feed .item:last-child{border-bottom:none}
+.vdc .feed .item small{display:block;color:var(--vdc-muted);font-size:12px;margin-top:2px}
+.vdc .qtext{display:block;color:var(--vdc-muted);font-size:12px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vdc .an-empty{padding:26px 10px;text-align:center;color:var(--vdc-muted);font-size:13px}
+
+@media (max-width:1200px){.vdc .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.vdc .c3,.vdc .c4,.vdc .c5{grid-column:span 6}.vdc .c7,.vdc .c8{grid-column:span 12}}
+@media (max-width:760px){.vdc .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.vdc .an-grid>.panel{grid-column:span 12}.vdc .an-filters .stamp{margin-left:0;width:100%}.vdc .an-filters select{flex:1}}
+@media (max-width:420px){.vdc .kpis{grid-template-columns:1fr}.vdc .donut{margin:0 auto}}
+</style>
+{% endblock %}
+
 {% block vdc_content %}
-<div class="vdc-kicker">BRSR · Supply chain</div>
-<div class="overview-strip"><span>Reporting workspace</span><span><b>{{ active_vendors }}</b> active vendors</span><span><b>{{ pending_assignments }}</b> assignments awaiting response</span><span><b>{{ overdue_assignments }}</b> overdue</span></div>
-<div class="page-head"><div><h1>Vendor Data Collection</h1><div class="muted">BRSR supplier data collection overview</div></div><div class="actions"><a class="btn" href="{% url 'vendor_data_collection:vendor-list' %}">Vendor directory</a><a class="btn btn-primary" href="{% url 'vendor_data_collection:assignment-create' %}">＋ Create assignment</a></div></div>
-<div class="stats">
-<div class="stat"><span class="muted">Total vendors</span><strong>{{ total_vendors }}</strong><a href="{% url 'vendor_data_collection:vendor-list' %}">View vendors →</a></div>
-<div class="stat"><span class="muted">Active vendors</span><strong>{{ active_vendors }}</strong></div>
-<div class="stat"><span class="muted">Total assignments</span><strong>{{ total_assignments }}</strong><a href="{% url 'vendor_data_collection:assignment-list' %}">View assignments →</a></div>
-<div class="stat"><span class="muted">Pending assignments</span><strong>{{ pending_assignments }}</strong></div>
-<div class="stat"><span class="muted">Submitted</span><strong>{{ submitted_assignments }}</strong><a href="{% url 'vendor_data_collection:submitted-data-list' %}">View submissions →</a></div>
-<div class="stat"><span class="muted">Overdue</span><strong>{{ overdue_assignments }}</strong></div>
+<div class="page-head">
+  <div><h1>Vendor data analytics</h1><div class="muted">How supplier data collection is progressing, where it is stuck, and who needs a nudge.</div></div>
+  <div class="actions" style="margin:0;padding:0;border:0">
+    <a class="btn" href="{% url 'vendor_data_collection:submitted-data-export-csv' %}">Export submitted data</a>
+    <a class="btn" href="{% url 'vendor_data_collection:assignment-list' %}">All assignments</a>
+    <a class="btn btn-primary" href="{% url 'vendor_data_collection:assignment-create' %}">＋ Create assignment</a>
+  </div>
 </div>
-<div class="two-col"><section class="panel"><h2 class="section-title">Recent assignments</h2><div class="table-wrap"><table><thead><tr><th>Assignment</th><th>Vendor</th><th>Due date</th><th>Status</th></tr></thead><tbody>{% for item in recent_assignments %}<tr><td><a href="{% url 'vendor_data_collection:assignment-detail' item.pk %}">{{ item.assignment_code }}</a><br><span class="muted small">{{ item.title }}</span></td><td>{{ item.vendor.vendor_name }}</td><td>{{ item.due_at|date:"d M Y, H:i" }}</td><td><span class="badge">{{ item.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="4" class="empty">No assignments created yet.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="panel"><h2 class="section-title">Recent submissions</h2>{% for item in recent_submissions %}<div style="padding:10px 0;border-bottom:1px solid #edf0f5"><strong>{{ item.assignment.vendor.vendor_name }}</strong><div class="muted small">{{ item.confirmation_id }} · {{ item.submitted_at|date:"d M Y H:i" }}</div><a href="{% url 'vendor_data_collection:submitted-assignment-detail' item.assignment.pk %}">Open submission →</a></div>{% empty %}<div class="empty">No submissions received yet.</div>{% endfor %}</section></div>
-<div class="panel"><h2 class="section-title">Configuration</h2><div class="actions"><a class="btn" href="{% url 'vendor_data_collection:category-list' %}">Question categories</a><a class="btn" href="{% url 'vendor_data_collection:question-list' %}">Question library</a><a class="btn" href="{% url 'vendor_data_collection:question-set-list' %}">Question sets</a><a class="btn" href="{% url 'vendor_data_collection:submitted-data-list' %}">Submitted vendors data</a></div></div>
+
+<form class="an-filters" method="get">
+  <select name="year" aria-label="Reporting year" onchange="this.form.submit()">
+    <option value="">All reporting years</option>
+    {% for y in available_years %}<option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+  </select>
+  <select name="category" aria-label="Vendor category" onchange="this.form.submit()">
+    <option value="">All vendor categories</option>
+    {% for value, label in vendor_categories %}<option value="{{ value }}" {% if value == selected_category %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% if selected_year or selected_category %}<a class="btn btn-ghost btn-sm" href="{% url 'vendor_data_collection:dashboard' %}">Clear filters</a>{% endif %}
+  <noscript><button class="btn btn-sm" type="submit">Apply</button></noscript>
+  <span class="stamp">Updated {{ generated_at|date:"d M Y, H:i" }}</span>
+</form>
+
+<!-- KPIs -->
+<div class="kpis">
+  <div class="kpi">
+    <span class="k-label">Submission rate</span>
+    <span class="k-value">{{ kpis.completion_pct }}<small>%</small></span>
+    <div class="meter good"><i style="width:{{ kpis.completion_pct }}%"></i></div>
+    <span class="k-sub">{{ kpis.done }} of {{ kpis.total }} assignments submitted</span>
+  </div>
+  <div class="kpi">
+    <span class="k-label">On-time submissions</span>
+    <span class="k-value">{{ kpis.on_time_pct }}<small>%</small></span>
+    <div class="meter {% if kpis.on_time_pct >= 80 %}good{% elif kpis.on_time_pct >= 50 %}mid{% else %}low{% endif %}"><i style="width:{{ kpis.on_time_pct }}%"></i></div>
+    <span class="k-sub">{{ kpis.on_time }} of {{ kpis.done }} before the due date</span>
+  </div>
+  <div class="kpi">
+    <span class="k-label">Avg. turnaround</span>
+    <span class="k-value">{{ kpis.turnaround_days }}<small>{% if kpis.turnaround_days != "–" %} days{% endif %}</small></span>
+    <span class="k-sub">From assignment to submission</span>
+  </div>
+  <div class="kpi {% if kpis.overdue %}alert{% endif %}">
+    <span class="k-label">Overdue now</span>
+    <span class="k-value">{{ kpis.overdue }}</span>
+    <span class="k-sub">Open and past the due date</span>
+  </div>
+  <div class="kpi">
+    <span class="k-label">Open answers filled</span>
+    <span class="k-value">{{ kpis.open_q_pct }}<small>%</small></span>
+    <div class="meter {% if kpis.open_q_pct >= 80 %}good{% elif kpis.open_q_pct >= 50 %}mid{% else %}low{% endif %}"><i style="width:{{ kpis.open_q_pct }}%"></i></div>
+    <span class="k-sub">{{ kpis.open_q_answered }} of {{ kpis.open_q_total }} questions</span>
+  </div>
+  <div class="kpi">
+    <span class="k-label">Vendor coverage</span>
+    <span class="k-value">{{ kpis.coverage_pct }}<small>%</small></span>
+    <div class="meter"><i style="width:{{ kpis.coverage_pct }}%"></i></div>
+    <span class="k-sub">{{ kpis.covered_vendors }} of {{ kpis.active_vendors }} active vendors assigned</span>
+  </div>
+</div>
+
+<!-- Row 1: status + trend -->
+<div class="an-grid">
+  <section class="panel c5">
+    <div class="an-title"><h2>Assignment status</h2><span>{{ donut_total }} total</span></div>
+    {% if donut_total %}
+    <div class="donut-wrap">
+      <div class="donut">
+        <svg viewBox="0 0 42 42" role="img" aria-label="Assignments by status">
+          <circle class="track" cx="21" cy="21" r="15.9155" fill="transparent" stroke-width="5"></circle>
+          {% for s in status_segments %}
+          {% if s.show %}
+          <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="{{ s.color }}" stroke-width="5" stroke-dasharray="{{ s.dash }}" stroke-dashoffset="{{ s.offset }}"></circle>
+          {% endif %}{% endfor %}
+        </svg>
+        <div class="center"><b>{{ kpis.completion_pct }}%</b><span>submitted</span></div>
+      </div>
+      <div class="legend">
+        {% for s in status_segments %}<div><i style="background:{{ s.color }}"></i>{{ s.label }}<em>{{ s.count }}</em><small>{{ s.pct }}%</small></div>{% endfor %}
+      </div>
+    </div>
+    {% else %}<div class="an-empty">No assignments match these filters.</div>{% endif %}
+  </section>
+
+  <section class="panel c7">
+    <div class="an-title"><h2>Last 6 months</h2>
+      <div class="key"><span><i style="background:#93b4f5"></i>Assigned</span><span><i style="background:#16a34a"></i>Submitted</span></div>
+    </div>
+    <div class="trend">
+      {% for m in trend %}
+      <div class="col"><div class="bars">
+        <div class="bar created" style="height:{{ m.created_h }}%" title="{{ m.created }} assigned">{% if m.created %}<b>{{ m.created }}</b>{% endif %}</div>
+        <div class="bar submitted" style="height:{{ m.submitted_h }}%" title="{{ m.submitted }} submitted">{% if m.submitted %}<b>{{ m.submitted }}</b>{% endif %}</div>
+      </div></div>
+      {% endfor %}
+    </div>
+    <div class="trend-x">{% for m in trend %}<span>{{ m.label }}</span>{% endfor %}</div>
+  </section>
+</div>
+
+<!-- Row 2: funnel, aging, vendor category -->
+<div class="an-grid">
+  <section class="panel c4">
+    <div class="an-title"><h2>Progress funnel</h2><span>Assigned → submitted</span></div>
+    <div class="rows">
+      {% for f in funnel %}
+      <div class="rrow"><div class="rhead"><span>{{ f.label }}</span><span><b>{{ f.count }}</b> · {{ f.pct }}%</span></div>
+      <div class="meter {{ f.tone }}"><i style="width:{{ f.pct }}%"></i></div></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel c4">
+    <div class="an-title"><h2>Deadline pressure</h2><span>Open assignments</span></div>
+    <div class="rows">
+      {% for b in aging %}
+      <div class="rrow"><div class="rhead"><span>{{ b.label }}</span><span><b>{{ b.count }}</b></span></div>
+      <div class="meter {{ b.tone }}"><i style="width:{{ b.width }}%"></i></div></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel c4">
+    <div class="an-title"><h2>By vendor category</h2><span>Submission rate</span></div>
+    {% if vendor_category_rows %}
+    <div class="rows">
+      {% for v in vendor_category_rows %}
+      <div class="rrow"><div class="rhead"><span>{{ v.name }}</span><span><b>{{ v.done }}</b>/{{ v.total }}{% if v.late %} · <span style="color:var(--vdc-danger)">{{ v.late }} late</span>{% endif %}</span></div>
+      <div class="meter {{ v.tone }}"><i style="width:{{ v.pct }}%"></i></div></div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="an-empty">No data yet.</div>{% endif %}
+  </section>
+</div>
+
+<!-- Row 3: attention table + insights/engagement -->
+<div class="an-grid">
+  <section class="panel c8">
+    <div class="an-title"><h2>Needs attention</h2><span>Open assignments, most urgent first</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Assignment</th><th>Vendor</th><th>Deadline</th><th>Answers</th></tr></thead>
+        <tbody>
+        {% for row in attention %}
+          <tr>
+            <td><a href="{% url 'vendor_data_collection:assignment-detail' row.assignment.pk %}">{{ row.assignment.assignment_code }}</a><br><span class="muted small">{{ row.assignment.title }}</span></td>
+            <td>{{ row.assignment.vendor.vendor_name }}</td>
+            <td><span class="badge badge-{{ row.tone }}">{{ row.label }}</span><br><span class="muted small">{{ row.assignment.due_at|date:"d M Y" }}</span></td>
+            <td><div class="cellprog"><div class="meter {{ row.progress_tone }}"><i style="width:{{ row.progress }}%"></i></div><small>{{ row.progress }}%</small></div><span class="muted small">{{ row.answered }}/{{ row.total }} answered</span></td>
+          </tr>
+        {% empty %}<tr><td colspan="4" class="empty">No open assignments in this view.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel c4">
+    <div class="an-title"><h2>Insights</h2></div>
+    <ul class="insights">{% for i in insights %}<li class="{{ i.tone }}">{{ i.text }}</li>{% endfor %}</ul>
+    <div class="mini">
+      <div><b>{{ engagement.responding }}<small class="muted" style="font-size:12px;font-weight:600"> / {{ engagement.invited }}</small></b><span>Contacts who answered</span></div>
+      <div><b>{{ engagement.evidence_files }}</b><span>Evidence files uploaded</span></div>
+      <div><b>{{ engagement.reminders_ok }}</b><span>Reminders sent</span></div>
+      <div><b {% if engagement.reminders_failed %}style="color:var(--vdc-danger)"{% endif %}>{{ engagement.reminders_failed }}</b><span>Failed or bounced</span></div>
+    </div>
+  </section>
+</div>
+
+<!-- Row 4: category completion, hardest questions -->
+<div class="an-grid">
+  <section class="panel c5">
+    <div class="an-title"><h2>Answers by question category</h2><span>Lowest first</span></div>
+    {% if category_rows %}
+    <div class="rows">
+      {% for c in category_rows %}
+      <div class="rrow"><div class="rhead"><span>{{ c.name }}</span><span><b>{{ c.pct }}%</b> · {{ c.answered }}/{{ c.total }}</span></div>
+      <div class="meter {{ c.tone }}"><i style="width:{{ c.pct }}%"></i></div></div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="an-empty">No questions assigned yet.</div>{% endif %}
+  </section>
+
+  <section class="panel c7">
+    <div class="an-title"><h2>Questions vendors skip most</h2><span>Open assignments</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Question</th><th>Category</th><th>Unanswered</th><th>Filled</th></tr></thead>
+        <tbody>
+        {% for q in hardest_questions %}
+          <tr>
+            <td><strong>{{ q.question_code }}</strong><span class="qtext" title="{{ q.text }}">{{ q.text }}</span></td>
+            <td>{{ q.category }}</td>
+            <td>{{ q.open }} of {{ q.total }}</td>
+            <td><div class="cellprog"><div class="meter {{ q.tone }}"><i style="width:{{ q.pct }}%"></i></div><small>{{ q.pct }}%</small></div></td>
+          </tr>
+        {% empty %}<tr><td colspan="4" class="empty">No open questions to report.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Row 5: activity -->
+<div class="an-grid">
+  <section class="panel c12">
+    <div class="an-title"><h2>Recent vendor activity</h2><span>Latest answer changes, uploads and submissions</span></div>
+    <div class="feed">
+      {% for item in activity %}
+      <div class="item">
+        <span class="badge">{{ item.get_action_display }}</span>
+        <strong style="margin-left:6px">{{ item.assignment.vendor.vendor_name }}</strong>
+        <span class="muted">· {{ item.assignment.assignment_code }}{% if item.response.assignment_question %} · {{ item.response.assignment_question.question_code }}{% endif %}</span>
+        <small>{% if item.vendor_contact %}{{ item.vendor_contact.full_name }}{% else %}System{% endif %} · {{ item.created_at|date:"d M Y, H:i" }}{% if item.change_summary %} · {{ item.change_summary }}{% endif %}</small>
+      </div>
+      {% empty %}<div class="an-empty">No vendor activity yet.</div>{% endfor %}
+    </div>
+  </section>
+</div>
 {% endblock %}
