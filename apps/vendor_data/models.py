@@ -850,6 +850,35 @@ class VendorResponseHistory(models.Model):
             models.Index(fields=["vendor_contact", "created_at"]),
         ]
 
+    @staticmethod
+    def _answer_from_snapshot(snapshot):
+        if not isinstance(snapshot, dict):
+            return snapshot
+
+        answer_fields = (
+            "answer_number",
+            "answer_date",
+            "answer_boolean",
+            "answer_text",
+            "answer_json",
+        )
+        if not any(field in snapshot for field in answer_fields):
+            return snapshot
+
+        for field in answer_fields:
+            value = snapshot.get(field)
+            if value is not None and value != "" and value not in ({}, []):
+                return value
+        return None
+
+    @property
+    def previous_answer_display(self):
+        return self._answer_from_snapshot(self.previous_answer)
+
+    @property
+    def new_answer_display(self):
+        return self._answer_from_snapshot(self.new_answer)
+
     def __str__(self):
         actor = self.vendor_contact or self.user or "System"
         return f"{self.response_id} - {self.action} - {actor}"

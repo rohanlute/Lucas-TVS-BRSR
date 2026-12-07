@@ -627,14 +627,44 @@ class AssignmentDetailView(InternalAccessMixin, DetailView):
     context_object_name = 'assignment'
 
     def get_queryset(self):
-        return VendorAssignment.objects.select_related('vendor', 'assigned_by', 'question_set').prefetch_related('contacts__vendor_contact', 'assigned_questions', 'responses', 'audit_logs')
+        return (
+            VendorAssignment.objects
+            .select_related('vendor', 'assigned_by', 'question_set')
+            .prefetch_related(
+                'contacts__vendor_contact',
+                'assigned_questions__response__evidence',
+                'audit_logs',
+            )
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         assignment = self.object
         context['response_count'] = assignment.responses.count()
-        context['answered_count'] = assignment.responses.filter(is_draft=False).count()
+        context['answered_count'] = assignment.responses.filter(
+            is_draft=False
+        ).count()
         context['question_count'] = assignment.assigned_questions.count()
+
+        for question in assignment.assigned_questions.all():
+
+            if (
+                question.answer_type != AnswerType.TABLE
+                or not question.table_configuration_snapshot
+            ):
+                question.table_data = None
+                continue
+
+            try:
+                response = question.response
+            except VendorResponse.DoesNotExist:
+                response = None
+
+            question.table_data = build_table_presentation(
+                question.table_configuration_snapshot,
+                response.answer_json if response else {"rows": []},
+            )
+
         return context
 
 
@@ -754,7 +784,25 @@ class SubmittedAssignmentDetailView(InternalAccessMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['submission_records'] = self.object.submission_records.all()
+        assignment = self.object
+        for question in assignment.assigned_questions.all():
+
+            if (
+                question.answer_type == AnswerType.TABLE
+                and question.table_configuration_snapshot
+            ):
+                try:
+                    response = question.response
+                except VendorResponse.DoesNotExist:
+                    response = None
+
+                question.table_data = build_table_presentation(
+                    question.table_configuration_snapshot,
+                    response.answer_json if response else {"rows": []},
+                )
+            else:
+                question.table_data = None
+
         return context
 
 
@@ -765,6 +813,42 @@ class ResponseHistoryView(InternalAccessMixin, DetailView):
 
     def get_queryset(self):
         return VendorResponse.objects.select_related('assignment', 'assignment_question').prefetch_related('history__vendor_contact', 'history__user', 'evidence')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        response = self.object
+        question = response.assignment_question
+        history_entries = list(response.history.all())
+
+        if (
+            question.answer_type == AnswerType.TABLE
+            and question.table_configuration_snapshot
+        ):
+            question_data = build_table_presentation(
+                question.table_configuration_snapshot,
+                response.answer_json or {"rows": []},
+            )
+
+            context["table_data"] = question_data
+
+            for history_entry in history_entries:
+                for answer_name in ("previous", "new"):
+                    answer = getattr(history_entry, f"{answer_name}_answer_display")
+                    table_data = (
+                        build_table_presentation(
+                            question.table_configuration_snapshot,
+                            answer,
+                        )
+                        if answer is not None
+                        else None
+                    )
+                    setattr(history_entry, f"{answer_name}_table_data", table_data)
+        else:
+            context["table_data"] = None
+
+        context["history_entries"] = history_entries
+        return context
+
 
 
 class EvidenceDownloadView(InternalAccessMixin, View):

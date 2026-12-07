@@ -1189,6 +1189,55 @@
     .vdc-detail .stat-cell { padding: 14px 16px; }
 }
 
+
+.assignment-table-response {
+    margin-top: 14px;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e6e9f0;
+    border-radius: 10px;
+}
+
+.table-response-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #263b32;
+    margin-bottom: 14px;
+}
+
+.assignment-response-table {
+    width: 100%;
+    margin-bottom: 0;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.assignment-response-table th {
+    background: #f1f6f3;
+    color: #29483a;
+    font-weight: 700;
+    padding: 12px;
+    border: 1px solid #dce7e0;
+    white-space: nowrap;
+}
+
+.assignment-response-table td {
+    padding: 11px 12px;
+    border: 1px solid #e3eae5;
+    color: #40564a;
+    vertical-align: middle;
+    min-width: 110px;
+    overflow-wrap: anywhere;
+}
+
+.assignment-response-table tbody tr:nth-child(even) {
+    background: #f9fbfa;
+}
+
+.assignment-response-table tbody tr:hover {
+    background: #f1f7f3;
+}
+
 </style>
 {% endblock %}
 
@@ -1368,9 +1417,61 @@
                         <span class="question-text">
                             {{ q.question_text }}{% if q.is_required %}<span class="required">*</span>{% endif %}
                         </span>
-                        <p class="answer {% if not q.response %}empty{% endif %}">
-                            {% if q.response %}{{ q.response.get_answer_value|default:"Not answered" }}{% else %}Not answered{% endif %}
-                        </p>
+
+                        {% if q.answer_type == 'TABLE' and q.table_data %}
+                            <div class="assignment-table-response">
+                                {% if q.table_data.title %}
+                                    <h4 class="table-response-title">
+                                        {{ q.table_data.title }}
+                                    </h4>
+                                {% endif %}
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-hover assignment-response-table">
+                                        <thead>
+                                            <tr>
+                                                {% for column in q.table_data.columns %}
+                                                    <th>{{ column.label }}</th>
+                                                {% endfor %}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for row in q.table_data.rows %}
+                                                <tr>
+                                                    {% for cell in row.cells %}
+                                                        <td>
+                                                            {% if cell.type == 'label' %}
+                                                                {{ cell.value|default:"-" }}
+
+                                                            {% elif cell.type == 'calculated' %}
+                                                                {{ cell.answer|default:"-" }}
+                                                            {% else %}
+                                                                {{ cell.answer|default:"-" }}
+                                                            {% endif %}
+                                                        </td>
+                                                    {% endfor %}
+                                                </tr>
+                                            {% empty %}
+                                                <tr>
+                                                    <td colspan="{{ q.table_data.columns|length }}"
+                                                        class="text-center text-muted">
+                                                        No table data available.
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        {% else %}
+                            <p class="answer {% if not q.response %}empty{% endif %}">
+                                {% if q.response %}
+                                    {{ q.response.get_answer_value|default:"Not answered" }}
+                                {% else %}
+                                    Not answered
+                                {% endif %}
+                            </p>
+                        {% endif %}
+
                         {% if q.response %}
                             <div class="question-links">
                                 <a href="{% url 'vendor_data_collection:response-history' q.response.pk %}">

@@ -1,7 +1,964 @@
 {% extends "vendor_data_collection/base.html" %}
-{% block title %}Submitted response details | BRSR{% endblock %}
+{% block title %}Submitted Response Details | BRSR{% endblock %}
 {% block vdc_content %}
-<div class="page-head"><div><h1>{{ assignment.vendor.vendor_name }}</h1><div class="muted">{{ assignment.assignment_code }} · {{ assignment.reporting_year }} · {{ assignment.get_status_display }}</div></div><div class="actions"><a class="btn" href="{% url 'vendor_data_collection:assignment-print' assignment.pk %}" target="_blank">Print</a><a class="btn" href="{% url 'vendor_data_collection:submitted-data-list' %}">← Submissions</a></div></div>
-<div class="panel"><h2 class="section-title">Submission records</h2>{% for s in submission_records %}<p><strong>{{ s.confirmation_id }}</strong> · {{ s.get_status_display }} · {{ s.submitted_at|date:"d M Y H:i" }} · {{ s.submitted_by_contact|default:s.submitted_by_user }}</p>{% empty %}<p class="muted">No submission events found.</p>{% endfor %}</div>
-<div class="panel"><h2 class="section-title">Submitted answers</h2>{% for q in assignment.assigned_questions.all %}<div class="question-card"><div class="muted small">{{ q.question_code }} · {{ q.category_name }} · {{ q.get_answer_type_display }}</div><strong>{{ q.question_text }}</strong><p class="answer">{% if q.response %}{{ q.response.get_answer_value|default:"—" }}{% else %}—{% endif %}</p>{% if q.response %}<p class="small muted">First answered: {{ q.response.first_answered_contact|default:q.response.first_answered_by|default:"—" }} · {{ q.response.first_answered_at|date:"d M Y H:i" }}</p><p class="small muted">Last updated: {{ q.response.last_updated_contact|default:q.response.last_updated_by|default:"—" }} · {{ q.response.last_answered_at|date:"d M Y H:i" }}</p>{% for e in q.response.evidence.all %}<div><a href="{% url 'vendor_data_collection:evidence-download' e.pk %}">{{ e.original_filename }}</a> <span class="muted small">{{ e.file_size|filesizeformat }}</span></div>{% endfor %}<a href="{% url 'vendor_data_collection:response-history' q.response.pk %}">Activity history →</a>{% endif %}</div>{% endfor %}</div>
+
+<style>
+
+/* =========================================
+   PAGE LAYOUT
+========================================= */
+
+.submission-detail-page {
+    width: 100%;
+    padding-bottom: 30px;
+    color: #263b32;
+}
+
+.submission-detail-page * {
+    box-sizing: border-box;
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-bottom: 24px;
+    padding: 22px 24px;
+    background: #ffffff;
+    border: 1px solid #e6ece8;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(30, 60, 45, 0.04);
+}
+
+.page-head-content {
+    min-width: 0;
+}
+
+.page-head h1 {
+    margin: 0 0 8px;
+    font-size: 23px;
+    font-weight: 750;
+    color: #243d30;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.page-subtitle {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: #7a8981;
+    font-size: 13px;
+}
+
+.page-subtitle .separator {
+    color: #c5cec8;
+}
+
+.page-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.page-btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    min-height: 38px;
+    padding: 9px 16px;
+    border: 1px solid #dce6df;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #365b45;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none !important;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.page-btn:hover {
+    background: #f1f7f3;
+    border-color: #6dbf4b;
+    color: #294b35;
+}
+
+.page-btn-primary {
+    background: #6dbf4b;
+    border-color: #6dbf4b;
+    color: #ffffff;
+}
+
+.page-btn-primary:hover {
+    background: #5aa83c;
+    border-color: #5aa83c;
+    color: #ffffff;
+}
+
+/* =========================================
+   PANELS
+========================================= */
+
+.detail-panel {
+    width: 100%;
+    margin-bottom: 22px;
+    padding: 22px 24px;
+    background: #ffffff;
+    border: 1px solid #e6ece8;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(30, 60, 45, 0.035);
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #edf1ee;
+}
+
+.section-title {
+    margin: 0;
+    color: #294536;
+    font-size: 17px;
+    font-weight: 750;
+}
+
+.section-description {
+    margin: 5px 0 0;
+    color: #87938c;
+    font-size: 12px;
+}
+
+.section-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 27px;
+    padding: 0 9px;
+    border-radius: 20px;
+    background: #edf6ef;
+    color: #477b50;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* =========================================
+   SUBMISSION RECORDS
+========================================= */
+
+.submission-record-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.submission-record {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 15px 17px;
+    border: 1px solid #e9efeb;
+    border-radius: 9px;
+    background: #fbfdfb;
+}
+
+.submission-record-main {
+    min-width: 0;
+}
+
+.submission-confirmation {
+    display: block;
+    margin-bottom: 6px;
+    color: #315a40;
+    font-size: 13px;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.submission-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: #849189;
+    font-size: 12px;
+}
+
+.submission-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 20px;
+    background: #edf6ef;
+    color: #477b50;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.empty-state {
+    padding: 25px 15px;
+    text-align: center;
+    border: 1px dashed #dce6df;
+    border-radius: 9px;
+    color: #89958e;
+    font-size: 13px;
+    background: #fbfdfb;
+}
+
+/* =========================================
+   QUESTION CARDS
+========================================= */
+
+.question-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.question-card {
+    width: 100%;
+    padding: 20px;
+    border: 1px solid #e5ece7;
+    border-radius: 11px;
+    background: #ffffff;
+    transition: border-color 0.2s ease;
+}
+
+.question-card:hover {
+    border-color: #cbded0;
+}
+
+.question-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+.question-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.question-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 9px;
+}
+
+.meta-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 9px;
+    border-radius: 5px;
+    background: #f1f5f2;
+    color: #718078;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.meta-tag.question-type {
+    background: #fff4e9;
+    color: #b56d2c;
+}
+
+.question-text {
+    display: block;
+    color: #2e4036;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+
+/* =========================================
+   NORMAL ANSWER
+========================================= */
+
+.submission-detail-page .answer-wrapper {
+    display: block !important;
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin-top: 14px;
+    padding: 13px 16px;
+    border: 1px solid #e9efeb;
+    border-radius: 8px;
+    background: #f9fbf9;
+    align-items: unset !important;
+    justify-content: unset !important;
+    flex-direction: unset !important;
+    text-align: left !important;
+    overflow: visible;
+}
+
+.answer-label {
+    display: block;
+    margin: 0 0 7px;
+    color: #829087;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+}
+
+.submission-detail-page .answer-content {
+    display: block !important;
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+
+    color: #344a3c;
+    font-size: 13px;
+    line-height: 1.7;
+
+    text-align: left !important;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    align-items: unset !important;
+    justify-content: unset !important;
+}
+
+.answer-content.answer-empty {
+    color: #9aa59e;
+    font-style: italic;
+}
+
+/* =========================================
+   TABLE TYPE ANSWERS
+========================================= */
+
+.table-response-wrapper {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 16px;
+    padding: 17px;
+    border: 1px solid #e4ebe6;
+    border-radius: 9px;
+    background: #fbfdfb;
+}
+
+.table-response-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 13px;
+}
+
+.table-response-title {
+    margin: 0;
+    color: #31543e;
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.table-response-badge {
+    padding: 4px 9px;
+    border-radius: 5px;
+    background: #edf5ef;
+    color: #56805f;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.submission-detail-page .table-responsive {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid #e0e8e2;
+    border-radius: 7px;
+}
+
+.submitted-response-table {
+    width: 100%;
+    min-width: 500px;
+    height: auto;
+    margin: 0;
+    border-collapse: collapse;
+    background: #ffffff;
+    font-size: 12px;
+}
+
+.submitted-response-table th {
+    padding: 12px 14px;
+    border: 1px solid #dfe8e1;
+    background: #edf5ef;
+    color: #315640;
+    font-weight: 750;
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.submitted-response-table td {
+    padding: 11px 14px;
+    border: 1px solid #e6ece8;
+    color: #43574a;
+    vertical-align: middle;
+    line-height: 1.55;
+    min-width: 110px;
+    overflow-wrap: anywhere;
+}
+
+.submitted-response-table tbody tr:nth-child(even) {
+    background: #f8fbf8;
+}
+
+.submitted-response-table tbody tr:hover {
+    background: #f0f7f1;
+}
+
+.table-empty-cell {
+    padding: 20px !important;
+    text-align: center;
+    color: #89958e !important;
+    font-style: italic;
+}
+
+/* =========================================
+   RESPONSE INFORMATION
+========================================= */
+
+.response-information {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.response-info-item {
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #edf1ee;
+    border-radius: 7px;
+    background: #fbfcfb;
+}
+
+.response-info-label {
+    display: block;
+    margin-bottom: 6px;
+    color: #89958e;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+.response-info-value {
+    color: #53675a;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+/* =========================================
+   EVIDENCE FILES
+========================================= */
+
+.evidence-section {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #edf1ee;
+}
+
+.evidence-title {
+    margin-bottom: 10px;
+    color: #65766b;
+    font-size: 11px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.evidence-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.evidence-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid #e9efeb;
+    border-radius: 7px;
+    background: #fbfdfb;
+}
+
+.evidence-file-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #39724a;
+    font-size: 12px;
+    font-weight: 650;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.evidence-file-link:hover {
+    color: #245c35;
+    text-decoration: underline;
+}
+
+.evidence-file-size {
+    color: #929d96;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* =========================================
+   ACTIVITY HISTORY
+========================================= */
+
+.history-link-wrapper {
+    margin-top: 15px;
+}
+
+.history-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #477b50;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.history-link:hover {
+    color: #2e603a;
+    text-decoration: underline;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 768px) {
+
+    .page-head {
+        align-items: flex-start;
+        padding: 18px;
+    }
+
+    .page-head h1 {
+        font-size: 19px;
+    }
+
+    .page-actions {
+        width: 100%;
+    }
+
+    .page-btn {
+        flex: 1;
+    }
+
+    .detail-panel {
+        padding: 17px;
+    }
+
+    .question-card {
+        padding: 16px;
+    }
+
+    .response-information {
+        grid-template-columns: 1fr;
+    }
+
+    .submission-record {
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 480px) {
+
+    .page-actions {
+        flex-direction: column;
+    }
+
+    .page-btn {
+        width: 100%;
+    }
+
+    .page-subtitle {
+        font-size: 11px;
+    }
+
+    .detail-panel {
+        padding: 14px;
+    }
+
+    .question-card {
+        padding: 13px;
+    }
+
+    .table-response-wrapper {
+        padding: 10px;
+    }
+
+    .response-info-item {
+        padding: 11px;
+    }
+}
+</style>
+
+
+<div class="submission-detail-page">
+
+    <!-- ==================================
+         Page Header
+    =================================== -->
+
+    <div class="page-head">
+
+        <div class="page-head-content">
+
+            <h1>{{ assignment.vendor.vendor_name }}</h1>
+
+            <div class="page-subtitle">
+                <span>{{ assignment.assignment_code }}</span>
+                <span class="separator">•</span>
+                <span>{{ assignment.reporting_year }}</span>
+                <span class="separator">•</span>
+                <span>{{ assignment.get_status_display }}</span>
+            </div>
+
+        </div>
+
+        <div class="page-actions">
+
+            <a class="page-btn page-btn-primary"
+               href="#">
+                Download Submission
+            </a>
+
+            <a class="page-btn"
+               href="{% url 'vendor_data_collection:submitted-data-list' %}">
+                ← Back to Submissions
+            </a>
+
+        </div>
+
+    </div>
+
+    <!-- ==================================
+         Submitted Answers
+    =================================== -->
+
+    <div class="detail-panel">
+
+        <div class="panel-header">
+
+            <div>
+                <h2 class="section-title">Submitted Answers</h2>
+                <p class="section-description">
+                    Responses provided by the vendor for the assigned questions
+                </p>
+            </div>
+
+            <span class="section-count">
+                {{ assignment.assigned_questions.count }}
+            </span>
+
+        </div>
+
+
+        <div class="question-list">
+
+            {% for q in assignment.assigned_questions.all %}
+
+                <div class="question-card">
+
+                    <!-- Question Header -->
+
+                    <div class="question-header">
+
+                        <div class="question-info">
+
+                            <div class="question-meta">
+
+                                <span class="meta-tag">
+                                    {{ q.question_code }}
+                                </span>
+
+                                <span class="meta-tag">
+                                    {{ q.category_name }}
+                                </span>
+
+                                <span class="meta-tag question-type">
+                                    {{ q.get_answer_type_display }}
+                                </span>
+
+                            </div>
+
+                            <strong class="question-text">
+                                {{ q.question_text }}
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- ==================================
+                         TABLE TYPE ANSWER
+                    =================================== -->
+
+                    {% if q.answer_type == 'TABLE' and q.table_data %}
+
+                        <div class="table-response-wrapper">
+
+                            <div class="table-response-heading">
+
+                                <h4 class="table-response-title">
+                                    {{ q.table_data.title|default:"Table Response" }}
+                                </h4>
+
+                                <span class="table-response-badge">
+                                    Table Response
+                                </span>
+
+                            </div>
+
+                            <div class="table-responsive">
+
+                                <table class="submitted-response-table">
+
+                                    <thead>
+                                        <tr>
+                                            {% for column in q.table_data.columns %}
+                                                <th>
+                                                    {{ column.label }}
+                                                </th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+
+                                        {% for row in q.table_data.rows %}
+
+                                            <tr>
+
+                                                {% for cell in row.cells %}
+
+                                                    <td>
+                                                        {% if cell.type == 'label' %}
+                                                            {{ cell.value|default:"—" }}
+                                                        {% else %}
+                                                            {{ cell.answer|default:"—" }}
+                                                        {% endif %}
+                                                    </td>
+
+                                                {% endfor %}
+
+                                            </tr>
+
+                                        {% empty %}
+
+                                            <tr>
+                                                <td colspan="{{ q.table_data.columns|length }}"
+                                                    class="table-empty-cell">
+                                                    No table data available.
+                                                </td>
+                                            </tr>
+
+                                        {% endfor %}
+
+                                    </tbody>
+
+                                </table>
+
+                            </div>
+
+                        </div>
+
+
+                    <!-- ==================================
+                         NORMAL ANSWER
+                    =================================== -->
+
+                    {% else %}
+
+                        <div class="answer-wrapper">
+
+                            <span class="answer-label">
+                                Submitted Answer
+                            </span>
+
+                            <p class="answer-content {% if not q.response %}answer-empty{% endif %}">{% if q.response %}{{ q.response.get_answer_value|default:"—" }}{% else %}No response submitted{% endif %}</p>
+
+                        </div>
+
+                    {% endif %}
+
+
+                    <!-- ==================================
+                         Response Information
+                    =================================== -->
+
+                    {% if q.response %}
+
+                        <div class="response-information">
+
+                            <div class="response-info-item">
+
+                                <span class="response-info-label">
+                                    First Answered
+                                </span>
+
+                                <div class="response-info-value">
+
+                                    {{ q.response.first_answered_contact|default:q.response.first_answered_by|default:"—" }}
+
+                                    <br>
+
+                                    {% if q.response.first_answered_at %}
+                                        {{ q.response.first_answered_at|date:"d M Y, H:i" }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="response-info-item">
+
+                                <span class="response-info-label">
+                                    Last Updated
+                                </span>
+
+                                <div class="response-info-value">
+
+                                    {{ q.response.last_updated_contact|default:q.response.last_updated_by|default:"—" }}
+
+                                    <br>
+
+                                    {% if q.response.last_answered_at %}
+                                        {{ q.response.last_answered_at|date:"d M Y, H:i" }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- ==================================
+                             Evidence Files
+                        =================================== -->
+
+                        {% with evidence_list=q.response.evidence.all %}
+
+                            {% if evidence_list %}
+
+                                <div class="evidence-section">
+
+                                    <div class="evidence-title">
+                                        Supporting Documents
+                                    </div>
+
+                                    <div class="evidence-list">
+
+                                        {% for e in evidence_list %}
+
+                                            <div class="evidence-item">
+
+                                                <a class="evidence-file-link"
+                                                   href="{% url 'vendor_data_collection:evidence-download' e.pk %}">
+
+                                                    {{ e.original_filename }}
+
+                                                </a>
+
+                                                <span class="evidence-file-size">
+                                                    {{ e.file_size|filesizeformat }}
+                                                </span>
+
+                                            </div>
+
+                                        {% endfor %}
+
+                                    </div>
+
+                                </div>
+
+                            {% endif %}
+
+                        {% endwith %}
+
+
+                        <!-- ==================================
+                             Activity History
+                        =================================== -->
+
+                        <div class="history-link-wrapper">
+
+                            <a class="history-link"
+                               href="{% url 'vendor_data_collection:response-history' q.response.pk %}">
+
+                                View Activity History →
+
+                            </a>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            {% empty %}
+
+                <div class="empty-state">
+                    No assigned questions found for this assignment.
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+</div>
+
 {% endblock %}

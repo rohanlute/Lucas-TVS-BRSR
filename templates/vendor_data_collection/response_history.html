@@ -1,7 +1,802 @@
+
 {% extends "vendor_data_collection/base.html" %}
-{% block title %}Response history | BRSR{% endblock %}
+
+{% block title %}Response History | BRSR{% endblock %}
+
 {% block vdc_content %}
-<div class="page-head"><div><h1>Question response history</h1><div class="muted">{{ response.assignment.assignment_code }} · {{ response.assignment_question.question_code }}</div></div><a class="btn" href="{% url 'vendor_data_collection:submitted-assignment-detail' response.assignment_id %}">← Submitted data</a></div>
-<div class="panel"><h2 class="section-title">{{ response.assignment_question.question_text }}</h2><p><strong>Current answer</strong></p><div class="answer">{{ response.get_answer_value|default:"No answer" }}</div></div>
-<div class="panel"><h2 class="section-title">Activity timeline</h2>{% for h in response.history.all %}<div style="padding:13px 0;border-bottom:1px solid #edf0f5"><strong>{{ h.get_action_display }}</strong><div class="muted small">{{ h.created_at|date:"d M Y H:i:s" }} · {{ h.vendor_contact|default:h.user|default:"System" }}</div>{% if h.change_summary %}<p>{{ h.change_summary }}</p>{% endif %}{% if h.previous_answer %}<div class="small"><b>Previous:</b> {{ h.previous_answer }}</div>{% endif %}{% if h.new_answer %}<div class="small"><b>New:</b> {{ h.new_answer }}</div>{% endif %}</div>{% empty %}<div class="empty">No history recorded.</div>{% endfor %}</div>
+
+<style>
+    /* =====================================
+       PAGE LAYOUT
+    ===================================== */
+
+    .history-page {
+        width: 100%;
+        padding-bottom: 30px;
+        color: #263b32;
+    }
+
+    .history-page * {
+        box-sizing: border-box;
+    }
+
+    /* =====================================
+       PAGE HEADER
+    ===================================== */
+
+    .history-page .page-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-bottom: 22px;
+        padding: 22px 24px;
+        background: #fff;
+        border: 1px solid #e6ece8;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(30, 60, 45, .04);
+    }
+
+    .history-page .page-head h1 {
+        margin: 0 0 8px;
+        color: #294536;
+        font-size: 22px;
+        font-weight: 750;
+        line-height: 1.4;
+    }
+
+    .history-subtitle {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        color: #849189;
+        font-size: 12px;
+    }
+
+    .history-subtitle .separator {
+        color: #c5cec8;
+    }
+
+    .history-back-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 38px;
+        padding: 9px 16px;
+        border: 1px solid #dce6df;
+        border-radius: 7px;
+        background: #fff;
+        color: #365b45;
+        font-size: 13px;
+        font-weight: 650;
+        text-decoration: none !important;
+        white-space: nowrap;
+        transition: .2s ease;
+    }
+
+    .history-back-btn:hover {
+        background: #f1f7f3;
+        border-color: #6dbf4b;
+        color: #294b35;
+    }
+
+    /* =====================================
+       PANELS
+    ===================================== */
+
+    .history-panel {
+        width: 100%;
+        margin-bottom: 22px;
+        padding: 22px 24px;
+        background: #fff;
+        border: 1px solid #e6ece8;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(30, 60, 45, .035);
+    }
+
+    .history-panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 18px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #edf1ee;
+    }
+
+    .history-section-title {
+        margin: 0;
+        color: #294536;
+        font-size: 16px;
+        font-weight: 750;
+    }
+
+    .history-section-description {
+        margin: 5px 0 0;
+        color: #87938c;
+        font-size: 12px;
+    }
+
+    /* =====================================
+       QUESTION DETAILS
+    ===================================== */
+
+    .question-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 7px;
+        margin-bottom: 12px;
+    }
+
+    .meta-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 9px;
+        border-radius: 5px;
+        background: #f1f5f2;
+        color: #718078;
+        font-size: 10px;
+        font-weight: 700;
+    }
+
+    .meta-tag.table-tag {
+        background: #fff4e9;
+        color: #b56d2c;
+    }
+
+    .history-question {
+        margin: 0;
+        color: #2e4036;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+    }
+
+    /* =====================================
+       CURRENT ANSWER
+    ===================================== */
+
+    .current-answer-wrapper {
+        margin-top: 18px;
+        padding: 16px;
+        border: 1px solid #e6ece8;
+        border-radius: 9px;
+        background: #f9fbf9;
+    }
+
+    .answer-label {
+        display: block;
+        margin-bottom: 9px;
+        color: #829087;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: .7px;
+        text-transform: uppercase;
+    }
+
+    .current-answer {
+        display: block;
+        width: 100%;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        color: #344a3c;
+        font-size: 13px;
+        line-height: 1.7;
+        text-align: left !important;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .no-answer {
+        color: #9aa59e;
+        font-style: italic;
+    }
+
+    /* =====================================
+       TABLE RESPONSE
+    ===================================== */
+
+    .history-table-wrapper {
+        width: 100%;
+        margin-top: 4px;
+    }
+
+    .history-table-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .history-table-title {
+        margin: 0;
+        color: #31543e;
+        font-size: 13px;
+        font-weight: 750;
+    }
+
+    .history-table-badge {
+        padding: 4px 9px;
+        border-radius: 5px;
+        background: #edf5ef;
+        color: #56805f;
+        font-size: 10px;
+        font-weight: 700;
+    }
+
+    .history-table-scroll {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        overflow-y: hidden;
+        border: 1px solid #e0e8e2;
+        border-radius: 7px;
+        background: #fff;
+    }
+
+    .history-response-table {
+        width: 100%;
+        min-width: 500px;
+        margin: 0;
+        border-collapse: collapse;
+        background: #fff;
+        font-size: 12px;
+    }
+
+    .history-response-table th {
+        padding: 12px 14px;
+        border: 1px solid #dfe8e1;
+        background: #edf5ef;
+        color: #315640;
+        font-weight: 750;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    .history-response-table td {
+        min-width: 110px;
+        padding: 11px 14px;
+        border: 1px solid #e6ece8;
+        color: #43574a;
+        line-height: 1.55;
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+    }
+
+    .history-response-table tbody tr:nth-child(even) {
+        background: #f8fbf8;
+    }
+
+    .history-response-table tbody tr:hover {
+        background: #f0f7f1;
+    }
+
+    .history-table-empty {
+        padding: 20px !important;
+        text-align: center;
+        color: #89958e !important;
+        font-style: italic;
+    }
+
+    /* =====================================
+       ACTIVITY TIMELINE
+    ===================================== */
+
+    .timeline {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        padding-left: 5px;
+    }
+
+    .timeline-item {
+        position: relative;
+        display: flex;
+        gap: 15px;
+        padding: 0 0 23px;
+    }
+
+    .timeline-item:last-child {
+        padding-bottom: 0;
+    }
+
+    .timeline-marker {
+        position: relative;
+        z-index: 1;
+        flex: 0 0 13px;
+        width: 13px;
+        height: 13px;
+        margin-top: 4px;
+        border: 3px solid #d8ecd8;
+        border-radius: 50%;
+        background: #6dbf4b;
+    }
+
+    .timeline-item:not(:last-child)::before {
+        position: absolute;
+        top: 16px;
+        bottom: 0;
+        left: 6px;
+        width: 1px;
+        background: #dfe9e1;
+        content: "";
+    }
+
+    .timeline-content {
+        flex: 1;
+        min-width: 0;
+        padding: 15px 17px;
+        border: 1px solid #e8eee9;
+        border-radius: 9px;
+        background: #fbfdfb;
+    }
+
+    .timeline-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 7px;
+    }
+
+    .timeline-action {
+        color: #315640;
+        font-size: 13px;
+        font-weight: 750;
+    }
+
+    .timeline-date {
+        color: #89958e;
+        font-size: 11px;
+    }
+
+    .timeline-user {
+        margin-bottom: 12px;
+        color: #819087;
+        font-size: 11px;
+    }
+
+    .timeline-summary {
+        margin: 0 0 12px;
+        color: #52675a;
+        font-size: 12px;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+    }
+
+    .timeline-answer {
+        margin-top: 10px;
+        padding: 11px 13px;
+        border: 1px solid #e8eee9;
+        border-radius: 7px;
+        background: #fff;
+    }
+
+    .timeline-answer-label {
+        display: block;
+        margin-bottom: 6px;
+        color: #829087;
+        font-size: 10px;
+        font-weight: 750;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+    }
+
+    .timeline-answer-value {
+        margin: 0;
+        color: #43574a;
+        font-size: 12px;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .history-empty {
+        padding: 25px 15px;
+        text-align: center;
+        border: 1px dashed #dce6df;
+        border-radius: 9px;
+        color: #89958e;
+        font-size: 13px;
+        background: #fbfdfb;
+    }
+
+    /* =====================================
+       RESPONSIVE
+    ===================================== */
+
+    @media (max-width: 768px) {
+        .history-page .page-head {
+            align-items: flex-start;
+            padding: 18px;
+        }
+
+        .history-page .page-head h1 {
+            font-size: 19px;
+        }
+
+        .history-back-btn {
+            width: 100%;
+        }
+
+        .history-panel {
+            padding: 17px;
+        }
+
+        .timeline-header {
+            flex-direction: column;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .history-panel {
+            padding: 14px;
+        }
+
+        .current-answer-wrapper {
+            padding: 12px;
+        }
+
+        .timeline-content {
+            padding: 12px;
+        }
+
+        .timeline-item {
+            gap: 10px;
+        }
+    }
+</style>
+
+
+<div class="history-page">
+
+    <!-- PAGE HEADER -->
+
+    <div class="page-head">
+
+        <div>
+            <h1>Question Response History</h1>
+
+            <div class="history-subtitle">
+                <span>{{ response.assignment.assignment_code }}</span>
+                <span class="separator">•</span>
+                <span>{{ response.assignment_question.question_code }}</span>
+            </div>
+        </div>
+
+        <a class="history-back-btn"
+           href="{% url 'vendor_data_collection:submitted-assignment-detail' response.assignment_id %}">
+            ← Back to Submitted Data
+        </a>
+
+    </div>
+
+
+    <!-- QUESTION AND CURRENT ANSWER -->
+
+    <div class="history-panel">
+
+        <div class="history-panel-header">
+            <div>
+                <h2 class="history-section-title">Question Details</h2>
+                <p class="history-section-description">
+                    Current submitted response
+                </p>
+            </div>
+        </div>
+
+        <div class="question-meta">
+
+            <span class="meta-tag">
+                {{ response.assignment_question.question_code }}
+            </span>
+
+            <span class="meta-tag">
+                {{ response.assignment_question.category_name }}
+            </span>
+
+            <span class="meta-tag {% if response.assignment_question.answer_type == 'TABLE' %}table-tag{% endif %}">
+                {{ response.assignment_question.get_answer_type_display }}
+            </span>
+
+        </div>
+
+        <h3 class="history-question">
+            {{ response.assignment_question.question_text }}
+        </h3>
+
+
+        <!-- CURRENT ANSWER -->
+
+        <div class="current-answer-wrapper">
+
+            <span class="answer-label">Current Answer</span>
+
+            {% if response.assignment_question.answer_type == 'TABLE' and table_data %}
+
+                <div class="history-table-wrapper">
+
+                    <div class="history-table-heading">
+
+                        <h4 class="history-table-title">
+                            {{ table_data.title|default:"Table Response" }}
+                        </h4>
+
+                        <span class="history-table-badge">
+                            Table Response
+                        </span>
+
+                    </div>
+
+                    <div class="history-table-scroll">
+
+                        <table class="history-response-table">
+
+                            <thead>
+                                <tr>
+                                    {% for column in table_data.columns %}
+                                        <th>{{ column.label }}</th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                {% for row in table_data.rows %}
+
+                                    <tr>
+                                        {% for cell in row.cells %}
+                                            <td>
+                                                {% if cell.type == 'label' %}
+                                                    {{ cell.value|default:"—" }}
+                                                {% else %}
+                                                    {{ cell.answer|default:"—" }}
+                                                {% endif %}
+                                            </td>
+                                        {% endfor %}
+                                    </tr>
+
+                                {% empty %}
+
+                                    <tr>
+                                        <td colspan="{{ table_data.columns|length }}"
+                                            class="history-table-empty">
+                                            No table data available.
+                                        </td>
+                                    </tr>
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            {% else %}
+
+                <div class="current-answer {% if not response.get_answer_value %}no-answer{% endif %}">
+                    {{ response.get_answer_value|default:"No answer" }}
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- ACTIVITY TIMELINE -->
+
+    <div class="history-panel">
+
+        <div class="history-panel-header">
+
+            <div>
+                <h2 class="history-section-title">Activity Timeline</h2>
+                <p class="history-section-description">
+                    Track changes and updates made to this response
+                </p>
+            </div>
+
+            <span class="meta-tag">
+                {{ response.history.count }} Activities
+            </span>
+
+        </div>
+
+
+        <div class="timeline">
+
+            {% for h in history_entries %}
+
+                <div class="timeline-item">
+
+                    <div class="timeline-marker"></div>
+
+                    <div class="timeline-content">
+
+                        <div class="timeline-header">
+
+                            <strong class="timeline-action">
+                                {{ h.get_action_display }}
+                            </strong>
+
+                            <span class="timeline-date">
+                                {{ h.created_at|date:"d M Y, H:i:s" }}
+                            </span>
+
+                        </div>
+
+                        <div class="timeline-user">
+                            Updated by:
+                            {{ h.vendor_contact|default:h.user|default:"System" }}
+                        </div>
+
+
+                        {% if h.change_summary %}
+
+                            <p class="timeline-summary">
+                                {{ h.change_summary }}
+                            </p>
+
+                        {% endif %}
+
+
+                        {% if h.previous_answer %}
+
+                            <div class="timeline-answer">
+
+                                <span class="timeline-answer-label">
+                                    Previous Answer
+                                </span>
+
+                                {% if h.previous_table_data %}
+
+                                    <div class="history-table-wrapper">
+
+                                        <div class="history-table-heading">
+                                            <h4 class="history-table-title">
+                                                {{ h.previous_table_data.title|default:"Table Response" }}
+                                            </h4>
+                                            <span class="history-table-badge">Table Response</span>
+                                        </div>
+
+                                        <div class="history-table-scroll">
+                                            <table class="history-response-table">
+                                                <thead>
+                                                    <tr>
+                                                        {% for column in h.previous_table_data.columns %}
+                                                            <th>{{ column.label }}</th>
+                                                        {% endfor %}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% for row in h.previous_table_data.rows %}
+                                                        <tr>
+                                                            {% for cell in row.cells %}
+                                                                <td>
+                                                                    {% if cell.type == 'label' %}
+                                                                        {{ cell.value|default:"—" }}
+                                                                    {% else %}
+                                                                        {{ cell.answer|default:"—" }}
+                                                                    {% endif %}
+                                                                </td>
+                                                            {% endfor %}
+                                                        </tr>
+                                                    {% empty %}
+                                                        <tr>
+                                                            <td colspan="{{ h.previous_table_data.columns|length }}"
+                                                                class="history-table-empty">
+                                                                No table data available.
+                                                            </td>
+                                                        </tr>
+                                                    {% endfor %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+
+                                    </div>
+
+                                {% else %}
+                                    <p class="timeline-answer-value">{{ h.previous_answer_display }}</p>
+                                {% endif %}
+
+                            </div>
+
+                        {% endif %}
+
+
+                        {% if h.new_answer %}
+
+                            <div class="timeline-answer">
+
+                                <span class="timeline-answer-label">
+                                    New Answer
+                                </span>
+
+                                {% if h.new_table_data %}
+
+                                    <div class="history-table-wrapper">
+
+                                        <div class="history-table-heading">
+                                            <h4 class="history-table-title">
+                                                {{ h.new_table_data.title|default:"Table Response" }}
+                                            </h4>
+                                            <span class="history-table-badge">Table Response</span>
+                                        </div>
+
+                                        <div class="history-table-scroll">
+                                            <table class="history-response-table">
+                                                <thead>
+                                                    <tr>
+                                                        {% for column in h.new_table_data.columns %}
+                                                            <th>{{ column.label }}</th>
+                                                        {% endfor %}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% for row in h.new_table_data.rows %}
+                                                        <tr>
+                                                            {% for cell in row.cells %}
+                                                                <td>
+                                                                    {% if cell.type == 'label' %}
+                                                                        {{ cell.value|default:"—" }}
+                                                                    {% else %}
+                                                                        {{ cell.answer|default:"—" }}
+                                                                    {% endif %}
+                                                                </td>
+                                                            {% endfor %}
+                                                        </tr>
+                                                    {% empty %}
+                                                        <tr>
+                                                            <td colspan="{{ h.new_table_data.columns|length }}"
+                                                                class="history-table-empty">
+                                                                No table data available.
+                                                            </td>
+                                                        </tr>
+                                                    {% endfor %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+
+                                    </div>
+
+                                {% else %}
+                                    <p class="timeline-answer-value">{{ h.new_answer_display }}</p>
+                                {% endif %}
+
+                            </div>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            {% empty %}
+
+                <div class="history-empty">
+                    No history recorded for this response.
+                </div>
+
+            {% endfor %}
+
+        </div>
+    </div>
+</div>
 {% endblock %}
