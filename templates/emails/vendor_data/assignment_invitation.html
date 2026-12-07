@@ -1,22 +1,196 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<body style="margin:0;padding:24px;background:#f4f6fb;font-family:Arial,sans-serif;color:#1f2937">
-  <div style="max-width:620px;margin:0 auto;padding:28px;background:#fff;border:1px solid #e5eaf0;border-radius:12px">
-    <h1 style="margin:0 0 16px;font-size:22px;color:#163d91">{% if is_update %}Vendor assessment updated{% else %}Vendor data assessment assigned{% endif %}</h1>
-    <p>Hello {{ contact.full_name }},</p>
-    <p>You have been assigned an assessment for <strong>{{ assignment.vendor.vendor_name }}</strong>.</p>
-    <p><strong>Assignment:</strong> {{ assignment.title }} ({{ assignment.assignment_code }})<br>
-       <strong>Due:</strong> {{ assignment.due_at|date:"d M Y, H:i" }}</p>
-    <p>Your portal login email is <strong>{{ login_email }}</strong>.</p>
-    <p>Portal username: <strong>{{ portal_username }}</strong></p>
-    {% if portal_password %}
-      <p>Your system-generated vendor portal password is:</p>
-      <p style="padding:12px 14px;background:#f4f7fb;border:1px solid #e5eaf0;border-radius:8px;font-family:monospace;font-size:16px"><strong>{{ portal_password }}</strong></p>
-    {% else %}
-      <p>Your existing portal password remains unchanged.</p>
-    {% endif %}
-    <p><a href="{{ portal_url }}">Open the vendor portal</a></p>
-    <p><a href="{{ assignment_url }}">Go directly to this assignment</a></p>
-  </div>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vendor Assessment</title>
+</head>
+
+<body style="margin:0;padding:0;background:#f4f7fb;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
+
+<table role="presentation"
+       width="100%"
+       cellspacing="0"
+       cellpadding="0"
+       border="0"
+       style="background:#f4f7fb;padding:32px 16px;">
+
+    <tr>
+        <td align="center">
+
+            <table role="presentation"
+                   width="100%"
+                   cellspacing="0"
+                   cellpadding="0"
+                   border="0"
+                   style="max-width:640px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e5e7eb;">
+
+                <!-- HEADER -->
+                <tr>
+                    <td style="padding:32px 32px 24px;background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);color:#ffffff;">
+
+                        <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.8;margin-bottom:8px;">
+                            Vendor Assessment
+                        </div>
+
+                        <h1 style="margin:0;font-size:28px;line-height:1.2;">
+                            {% if is_update %}Vendor Assessment Updated{% else %}Vendor Assessment Assigned{% endif %}
+                        </h1>
+
+                        <p style="margin:12px 0 0;font-size:15px;line-height:1.6;opacity:.92;">
+                            {% if is_update %}
+                                An existing vendor assessment has been updated and is ready for your review.
+                            {% else %}
+                                A new vendor assessment has been assigned to you. Please review the details below.
+                            {% endif %}
+                        </p>
+
+                    </td>
+                </tr>
+
+                <!-- BODY -->
+                <tr>
+                    <td style="padding:32px;">
+
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">
+                            Hello {{ contact.full_name }},
+                        </p>
+
+                        <p style="margin:0 0 18px;font-size:15px;line-height:1.7;color:#374151;">
+                            You have been assigned an assessment for
+                            <strong style="color:#1d4ed8;">{{ assignment.vendor.vendor_name }}</strong>.
+                            The details are provided below.
+                        </p>
+
+                        <!-- ASSESSMENT DETAILS -->
+                        <table role="presentation"
+                               width="100%"
+                               cellspacing="0"
+                               cellpadding="0"
+                               border="0"
+                               style="border-collapse:collapse;margin:0 0 24px;">
+
+                            <tr>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#6b7280;width:160px;">
+                                    Assignment
+                                </td>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#111827;font-weight:600;">
+                                    {{ assignment.title }}
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#6b7280;">
+                                    Assignment Code
+                                </td>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#111827;font-weight:600;">
+                                    {{ assignment.assignment_code }}
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#6b7280;">
+                                    Vendor
+                                </td>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#111827;font-weight:600;">
+                                    {{ assignment.vendor.vendor_name }}
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#6b7280;">
+                                    Due Date
+                                </td>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#111827;font-weight:600;">
+                                    {{ assignment.due_at|date:"d M Y, H:i" }}
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#6b7280;">
+                                    Login Email
+                                </td>
+                                <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;color:#111827;font-weight:600;word-break:break-all;">
+                                    {{ login_email }}
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="padding:12px 0;color:#6b7280;">
+                                    Username
+                                </td>
+                                <td style="padding:12px 0;color:#111827;font-weight:600;">
+                                    {{ portal_username }}
+                                </td>
+                            </tr>
+
+                        </table>
+
+                        <!-- PASSWORD SECTION -->
+                        {% if portal_password %}
+                        <div style="background:#f4f7fb;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin:0 0 24px;">
+
+                            <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#374151;font-weight:600;">
+                                System-Generated Vendor Portal Password
+                            </p>
+
+                            <div style="background:#ffffff;border:1px dashed #c7d2fe;border-radius:8px;padding:14px 16px;font-family:'Courier New',Courier,monospace;font-size:18px;font-weight:700;color:#0f172a;letter-spacing:.5px;word-break:break-all;text-align:center;">
+                                {{ portal_password }}
+                            </div>
+
+                            <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#6b7280;">
+                                Please store this password securely. You can change it after your first login.
+                            </p>
+
+                        </div>
+                        {% else %}
+                        <div style="background:#f4f7fb;border:1px solid #e5e7eb;border-radius:12px;padding:16px 20px;margin:0 0 24px;">
+                            <p style="margin:0;font-size:14px;line-height:1.6;color:#374151;">
+                                <strong style="color:#0f172a;">Note:</strong> Your existing vendor portal password remains unchanged.
+                            </p>
+                        </div>
+                        {% endif %}
+
+                        <!-- PRIMARY BUTTON -->
+                        <div style="text-align:center;margin:28px 0 12px;">
+                            <a href="{{ assignment_url }}"
+                               style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 32px;border-radius:10px;font-size:16px;">
+                                Go to Assignment
+                            </a>
+                        </div>
+
+                        <div style="text-align:center;margin:0 0 28px;">
+                            <a href="{{ portal_url }}"
+                               style="display:inline-block;background:#ffffff;color:#1d4ed8;text-decoration:none;font-weight:700;padding:13px 31px;border-radius:10px;font-size:16px;border:2px solid #1d4ed8;">
+                                Open Vendor Portal
+                            </a>
+                        </div>
+
+                        <!-- FALLBACK URLS -->
+                        <p style="margin:0 0 10px;font-size:14px;line-height:1.7;color:#4b5563;">
+                            If the buttons do not work, copy and paste these links into your browser:
+                        </p>
+
+                        <p style="margin:0 0 8px;font-size:13px;line-height:1.6;word-break:break-all;">
+                            <span style="color:#6b7280;">Assignment:</span>
+                            <a href="{{ assignment_url }}" style="color:#1d4ed8;">{{ assignment_url }}</a>
+                        </p>
+
+                        <p style="margin:0 0 24px;font-size:13px;line-height:1.6;word-break:break-all;">
+                            <span style="color:#6b7280;">Portal:</span>
+                            <a href="{{ portal_url }}" style="color:#1d4ed8;">{{ portal_url }}</a>
+                        </p>
+
+                        <!-- FOOTER -->
+                        <p style="margin:0;font-size:14px;line-height:1.7;color:#6b7280;">
+                            This is an automated notification. If you believe you received this email in error, please contact your administrator.
+                        </p>
+
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
 </body>
 </html>
