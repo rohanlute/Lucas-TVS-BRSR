@@ -64,28 +64,20 @@ class VendorPortalLoginView(View):
         return render(request, self.template_name, {'next_url': request.GET.get('next', '')})
 
     def post(self, request):
-        login_name = (request.POST.get('username') or '').strip()
+        login_email = (request.POST.get('email') or '').strip()
         password = request.POST.get('password') or ''
-        username = login_name
-        if '@' in login_name:
-            User = get_user_model()
-            vendor_matches = list(User.objects.filter(
-                email__iexact=login_name,
-                brsr_vendor_contact__is_active=True,
-            ).order_by('pk')[:2])
-            if len(vendor_matches) == 1:
-                username = vendor_matches[0].username
-            else:
-                matches = User.objects.filter(email__iexact=login_name)
-                if matches.count() == 1:
-                    username = matches.values_list('username', flat=True).first()
-                else:
-                    username = ''
+        User = get_user_model()
+        vendor_matches = list(User.objects.filter(
+            brsr_vendor_contact__email__iexact=login_email,
+            brsr_vendor_contact__is_active=True,
+            brsr_vendor_contact__user__isnull=False,
+        ).order_by('pk')[:2]) if login_email else []
+        username = vendor_matches[0].username if len(vendor_matches) == 1 else ''
         user = authenticate(request, username=username, password=password) if username else None
         contact = getattr(user, 'brsr_vendor_contact', None) if user else None
         if not user or not user.is_active or not contact or not contact.is_active:
             messages.error(request, 'Enter the email and password registered for your vendor portal account.')
-            return render(request, self.template_name, {'next_url': request.POST.get('next', ''), 'login_name': login_name})
+            return render(request, self.template_name, {'next_url': request.POST.get('next', ''), 'login_email': login_email})
 
         login(request, user)
         user.is_online = True

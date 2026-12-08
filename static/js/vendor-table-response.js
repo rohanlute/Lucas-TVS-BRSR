@@ -60,6 +60,11 @@
   document.querySelectorAll('.vendor-table-response').forEach((root) => {
     const body = root.querySelector('tbody');
     const form = root.closest('form');
+    if (root.dataset.readOnly === 'true') {
+      root.querySelectorAll('.vtr-value, .vtr-add-row, .vtr-remove-row').forEach((el) => {
+        el.disabled = true;
+      });
+    }
     root.addEventListener('input', () => { refreshCalculated(root); sync(root); });
     root.addEventListener('change', () => { refreshCalculated(root); sync(root); });
     root.addEventListener('click', (event) => {

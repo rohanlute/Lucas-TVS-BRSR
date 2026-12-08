@@ -504,6 +504,13 @@
         {% endif %}
     </div>
 
+    {% if not assignment.is_editable_by_vendor %}
+    <div class="instructions-block" role="status" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:16px 20px; margin-bottom:24px;">
+        <strong>Assignment already submitted</strong>
+        <p style="margin:6px 0 0;">Your answers are in read-only mode and can no longer be changed.</p>
+    </div>
+    {% endif %}
+
     <!-- Questions Loop -->
     {% for q in assignment.assigned_questions.all %}
     <div class="question-card">
@@ -534,26 +541,26 @@
             {% with response=q.response %} 
             
                 {% if q.answer_type == 'SHORT_TEXT' %}
-                    <input class="form-control" name="answer_text" value="{{ response.answer_text|default:'' }}" maxlength="500" placeholder="Enter your response"> 
+                    <input class="form-control" name="answer_text" value="{{ response.answer_text|default:'' }}" maxlength="500" placeholder="Enter your response" {% if not assignment.is_editable_by_vendor %}readonly{% endif %}> 
                 
                 {% elif q.answer_type == 'LONG_TEXT' %}
-                    <textarea class="form-control" name="answer_text" rows="4" placeholder="Enter your response">{{ response.answer_text|default:'' }}</textarea>
+                    <textarea class="form-control" name="answer_text" rows="4" placeholder="Enter your response" {% if not assignment.is_editable_by_vendor %}readonly{% endif %}>{{ response.answer_text|default:'' }}</textarea>
                 
                 {% elif q.answer_type == 'NUMBER' %}
-                    <input class="form-control" type="number" step="0.0001" name="answer_number" value="{{ response.answer_number|default:'' }}" placeholder="Enter a number"> 
+                    <input class="form-control" type="number" step="0.0001" name="answer_number" value="{{ response.answer_number|default:'' }}" placeholder="Enter a number" {% if not assignment.is_editable_by_vendor %}readonly{% endif %}> 
                 
                 {% elif q.answer_type == 'DATE' %}
-                    <input class="form-control" type="date" name="answer_date" value="{{ response.answer_date|date:'Y-m-d' }}"> 
+                    <input class="form-control" type="date" name="answer_date" value="{{ response.answer_date|date:'Y-m-d' }}" {% if not assignment.is_editable_by_vendor %}readonly{% endif %}> 
                 
                 {% elif q.answer_type == 'YES_NO' %}
-                    <select class="form-select" name="answer_boolean">
+                    <select class="form-select" name="answer_boolean" {% if not assignment.is_editable_by_vendor %}disabled{% endif %}>
                         <option value="">Select Yes or No</option>
                         <option value="true" {% if response.answer_boolean == True %}selected{% endif %}>Yes</option>
                         <option value="false" {% if response.answer_boolean == False %}selected{% endif %}>No</option>
                     </select>
                 
                 {% elif q.answer_type == 'SINGLE_SELECT' %}
-                    <select class="form-select" name="answer_json">
+                    <select class="form-select" name="answer_json" {% if not assignment.is_editable_by_vendor %}disabled{% endif %}>
                         <option value="">Select an answer</option>
                         {% for opt in q.options_snapshot %}
                         <option value="{{ opt.value }}" {% if response.answer_json == opt.value %}selected{% endif %}>{{ opt.label }}</option>
@@ -561,7 +568,7 @@
                     </select>
                 
                 {% elif q.answer_type == 'MULTI_SELECT' %}
-                    <select class="form-select" name="answer_json" multiple data-placeholder="Select one or more answers">
+                    <select class="form-select" name="answer_json" multiple data-placeholder="Select one or more answers" {% if not assignment.is_editable_by_vendor %}disabled{% endif %}>
                         {% for opt in q.options_snapshot %}
                         <option value="{{ opt.value }}" {% if opt.value in response.answer_json %}selected{% endif %}>{{ opt.label }}</option>
                         {% endfor %}
@@ -569,7 +576,7 @@
                 
                 {% elif q.answer_type == 'TABLE' %}
                     {% if q.table_data %}
-                    <div class="vendor-table-response" data-allow-add="{{ q.table_data.allow_add_rows|yesno:'true,false' }}" data-allow-remove="{{ q.table_data.allow_remove_rows|yesno:'true,false' }}" data-template-row-id="{{ q.table_data.template_row_id }}">
+                    <div class="vendor-table-response" data-read-only="{% if assignment.is_editable_by_vendor %}false{% else %}true{% endif %}" data-allow-add="{{ q.table_data.allow_add_rows|yesno:'true,false' }}" data-allow-remove="{{ q.table_data.allow_remove_rows|yesno:'true,false' }}" data-template-row-id="{{ q.table_data.template_row_id }}">
                         <input type="hidden" name="answer_json" value="" data-table-answer>
                         
                         <div class="vtr-toolbar" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
@@ -672,7 +679,7 @@
                         {% endif %}
                     </div>
                     {% else %}
-                    <textarea class="form-control" name="answer_json" rows="4" placeholder='Enter structured JSON data'>{{ response.answer_json|default:'{}' }}</textarea>
+                    <textarea class="form-control" name="answer_json" rows="4" placeholder='Enter structured JSON data' {% if not assignment.is_editable_by_vendor %}readonly{% endif %}>{{ response.answer_json|default:'{}' }}</textarea>
                     {% endif %}
                 
                 {% elif q.answer_type == 'FILE' %}
@@ -680,9 +687,11 @@
                 {% endif %}
             
             <div class="question-actions">
-                <button class="btn btn-primary" type="submit" {% if not assignment.is_editable_by_vendor %}disabled{% endif %}>
+                {% if assignment.is_editable_by_vendor %}
+                <button class="btn btn-primary" type="submit">
                     <i class="fas fa-save"></i> Save answer
                 </button>
+                {% endif %}
                 
                 {% if response.last_saved_at %}
                 <div class="save-status">
@@ -717,6 +726,7 @@
             <div class="evidence-header">
                 <i class="fas fa-paperclip"></i> Supporting evidence
             </div>
+            {% if assignment.is_editable_by_vendor %}
             <form method="post" enctype="multipart/form-data" action="{% url 'vendor_data_collection:portal-evidence-upload' assignment.pk q.pk %}" class="evidence-upload">
                 {% csrf_token %}
                 <input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.doc,.docx" title="Choose an evidence file">
@@ -725,6 +735,7 @@
                     <i class="fas fa-upload"></i> Upload
                 </button>
             </form>
+            {% endif %}
             
             {% if response %}
             {% if response.evidence.all %}
@@ -744,7 +755,7 @@
     {% endfor %}
 
     <!-- Submit Panel -->
-    {% if can_submit %}
+    {% if can_submit and assignment.is_editable_by_vendor %}
     <div class="submit-panel">
         <div>
             <h3>Submit your responses</h3>
