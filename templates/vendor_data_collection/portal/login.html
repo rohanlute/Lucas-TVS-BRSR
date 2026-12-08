@@ -4,12 +4,12 @@
 <section class="vp-login-card">
   <div class="vdc-kicker">Vendor workspace</div>
   <h1>Sign in to your portal</h1>
-  <p class="muted">Use your vendor contact email or the portal username in your invitation email.</p>
+  <p class="muted">Sign in with the email address registered for your vendor contact account.</p>
   <form method="post" action="{% url 'vendor_data_collection:portal-login' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next_url }}">
-    <label for="vp-login-email">Email address or portal username</label>
-    <input class="form-control" type="text" id="vp-login-email" name="username" value="{{ login_name }}" autocomplete="username" required autofocus>
+    <label for="vp-login-email">Email address</label>
+    <input class="form-control" type="email" id="vp-login-email" name="email" value="{{ login_email }}" autocomplete="email" required autofocus>
     <label for="vp-login-password">Password</label>
     <input class="form-control" type="password" id="vp-login-password" name="password" autocomplete="current-password" required>
     <button class="btn btn-primary" type="submit">Sign in</button>
