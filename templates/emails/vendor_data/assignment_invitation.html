@@ -8,21 +8,11 @@
 
 <body style="margin:0;padding:0;background:#f4f7fb;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
 
-<table role="presentation"
-       width="100%"
-       cellspacing="0"
-       cellpadding="0"
-       border="0"
-       style="background:#f4f7fb;padding:32px 16px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f4f7fb;padding:32px 16px;">
 
     <tr>
         <td align="center">
-
-            <table role="presentation"
-                   width="100%"
-                   cellspacing="0"
-                   cellpadding="0"
-                   border="0"
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
                    style="max-width:640px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e5e7eb;">
 
                 <!-- HEADER -->
@@ -114,57 +104,74 @@
                                     {{ login_email }}
                                 </td>
                             </tr>
-
-                            <tr>
-                                <td style="padding:12px 0;color:#6b7280;">
-                                    Username
-                                </td>
-                                <td style="padding:12px 0;color:#111827;font-weight:600;">
-                                    {{ portal_username }}
-                                </td>
-                            </tr>
-
                         </table>
 
-                        <!-- PASSWORD SECTION -->
-                        {% if portal_password %}
-                        <div style="background:#f4f7fb;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin:0 0 24px;">
-
-                            <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#374151;font-weight:600;">
-                                System-Generated Vendor Portal Password
-                            </p>
-
-                            <div style="background:#ffffff;border:1px dashed #c7d2fe;border-radius:8px;padding:14px 16px;font-family:'Courier New',Courier,monospace;font-size:18px;font-weight:700;color:#0f172a;letter-spacing:.5px;word-break:break-all;text-align:center;">
-                                {{ portal_password }}
-                            </div>
-
-                            <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#6b7280;">
-                                Please store this password securely. You can change it after your first login.
-                            </p>
-
-                        </div>
-                        {% else %}
-                        <div style="background:#f4f7fb;border:1px solid #e5e7eb;border-radius:12px;padding:16px 20px;margin:0 0 24px;">
-                            <p style="margin:0;font-size:14px;line-height:1.6;color:#374151;">
-                                <strong style="color:#0f172a;">Note:</strong> Your existing vendor portal password remains unchanged.
-                            </p>
-                        </div>
-                        {% endif %}
-
-                        <!-- PRIMARY BUTTON -->
-                        <div style="text-align:center;margin:28px 0 12px;">
-                            <a href="{{ assignment_url }}"
-                               style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 32px;border-radius:10px;font-size:16px;">
-                                Go to Assignment
-                            </a>
-                        </div>
-
-                        <div style="text-align:center;margin:0 0 28px;">
-                            <a href="{{ portal_url }}"
-                               style="display:inline-block;background:#ffffff;color:#1d4ed8;text-decoration:none;font-weight:700;padding:13px 31px;border-radius:10px;font-size:16px;border:2px solid #1d4ed8;">
-                                Open Vendor Portal
-                            </a>
-                        </div>
+                        <table role="presentation"
+                               width="100%"
+                               cellspacing="0"
+                               cellpadding="0"
+                               border="0"
+                               style="margin:0 0 24px;">
+                            {% if portal_password %}
+                            <tr>
+                                <td>
+                                    <div style="background:#f4f7fb;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin:0 0 20px;">
+                                        <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#374151;font-weight:600;">
+                                            Vendor Portal Password
+                                        </p>
+                                        <div style="background:#ffffff;border:1px dashed #c7d2fe;border-radius:8px;padding:14px 16px;font-family:'Courier New',Courier,monospace;font-size:18px;font-weight:700;color:#0f172a;letter-spacing:.5px;word-break:break-all;text-align:center;">
+                                            {{ portal_password }}
+                                        </div>
+                                        <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#6b7280;">
+                                            Please store this password securely. You can change it after your first login.
+                                        </p>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endif %}
+                            <tr>
+                                <td>
+                                    <!-- PRIMARY ACTIONS -->
+                                    <table role="presentation"
+                                           width="100%"
+                                           cellspacing="0"
+                                           cellpadding="0"
+                                           border="0">
+                                        <tr>
+                                            <td align="center">
+                                                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                                    <tr>
+                                                        <td align="center" bgcolor="#1d4ed8" style="border-radius:10px;">
+                                                            <a href="{{ assignment_url }}"
+                                                               style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;">
+                                                                Go to Assignment
+                                                            </a>
+                                                        </td>
+                                                    </tr>
+                                                </table>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td height="12" style="font-size:0;line-height:12px;">&nbsp;</td>
+                                        </tr>
+                                        <tr>
+                                            <td align="center">
+                                                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                                    <tr>
+                                                        <td align="center" style="border:2px solid #1d4ed8;border-radius:10px;">
+                                                            <a href="{{ portal_url }}"
+                                                               style="display:inline-block;padding:12px 30px;color:#1d4ed8;text-decoration:none;font-weight:700;font-size:16px;">
+                                                                Open Vendor Portal
+                                                            </a>
+                                                        </td>
+                                                    </tr>
+                                                </table>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
 
                         <!-- FALLBACK URLS -->
                         <p style="margin:0 0 10px;font-size:14px;line-height:1.7;color:#4b5563;">

@@ -14,16 +14,12 @@ logger = logging.getLogger(__name__)
 
 
 def _provision_contact_account(contact):
-    """Return the contact's account and a password only when one is generated."""
+    """Return the contact's account with a fresh invitation password."""
     User = get_user_model()
     if contact.user_id:
         user = contact.user
         if user.is_staff or user.is_superuser:
             return _create_vendor_account(contact)
-        if user.is_active and user.has_usable_password():
-            return user, ""
-        if not user.is_active and user.has_usable_password():
-            raise ValueError("The linked vendor account is inactive; an administrator must review it.")
         password = secrets.token_urlsafe(24)
         user.set_password(password)
         user.is_active = True
@@ -43,7 +39,10 @@ def _provision_contact_account(contact):
         user = eligible_matches[0]
         contact.user = user
         contact.save(update_fields=["user", "updated_at"])
-        return user, ""
+        password = secrets.token_urlsafe(24)
+        user.set_password(password)
+        user.save(update_fields=["password"])
+        return user, password
 
     # A matching email may already belong to another vendor contact or an
     # internal account. Keep that account untouched and issue a distinct
@@ -101,9 +100,9 @@ def send_assignment_invitation(link_id, portal_url, assignment_url, is_update=Fa
             subject_prefix = "Updated vendor assignment" if is_update else "New vendor assignment"
             assignment_message = "The assignment has been updated" if is_update else "You have been assigned a vendor data assessment"
             credential_message = (
-                f"Portal username: {user.username}\nPortal password: {generated_password}\n"
+                f"Portal password: {generated_password}\n"
                 if generated_password
-                else f"Portal username: {user.username}\nUse your existing portal password to sign in.\n"
+                else "Use your existing vendor portal password to sign in.\n"
             )
             message = (
                 f"Hello {contact.full_name},\n\n"
