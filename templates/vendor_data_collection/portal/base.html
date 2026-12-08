@@ -6,14 +6,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>{% block title %}Vendor Portal | BRSR{% endblock %}</title>
+  <link rel="shortcut icon" type="image/x-icon" href="{% static 'images/favicon.ico' %}">
   <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendors/css/fontawesome.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/vendor-portal.css' %}">
   {% block extra_css %}{% endblock %}
 </head>
 <body class="vendor-portal-site">
   <header class="vp-site-header">
     <a class="vp-brand" href="{% if request.user.is_authenticated %}{% url 'vendor_data_collection:portal-dashboard' %}{% else %}{% url 'vendor_data_collection:portal-login' %}{% endif %}" aria-label="Vendor Portal home">
-      <span class="vp-brand-mark">B</span>
+      <img class="vp-brand-logo" src="{% static 'images/tvs-lucas-logo.png' %}" alt="Lucas TVS">
       <span><strong>BRSR</strong><small>Vendor Portal</small></span>
     </a>
     {% if request.user.is_authenticated %}
