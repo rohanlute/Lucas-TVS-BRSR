@@ -1,4 +1,5 @@
 from decimal import Decimal
+import re
 from django.conf import settings
 from django.core.validators import (FileExtensionValidator, MaxValueValidator, MinValueValidator,)
 from django.db import models
@@ -6,6 +7,46 @@ from django.db.models import Q
 from django.utils import timezone
 
 PLANT_MODEL = "organizations.Plant"
+
+
+def _next_generated_code(model, field_name, prefix):
+    """Return the next unused four-digit code for a model and prefix."""
+    existing_codes = model.objects.filter(
+        **{f"{field_name}__startswith": prefix}
+    ).values_list(field_name, flat=True)
+    highest = max(
+        (int(match.group(1)) for code in existing_codes
+         if (match := re.fullmatch(rf"{re.escape(prefix)}(\d+)", code))),
+        default=0,
+    )
+    candidate_number = highest + 1
+    while True:
+        candidate = f"{prefix}{candidate_number:04d}"
+        if not model.objects.filter(**{f"{field_name}__iexact": candidate}).exists():
+            return candidate
+        candidate_number += 1
+
+
+def format_reporting_period_label(year, frequency, period):
+    start_year = int(year[:4])
+    if frequency == "ANNUAL" and period == "FULL_YEAR":
+        return f"Full Financial Year {year}"
+    if frequency == "QUARTERLY":
+        ranges = {
+            "Q1": ("April", "June", start_year),
+            "Q2": ("July", "September", start_year),
+            "Q3": ("October", "December", start_year),
+            "Q4": ("January", "March", start_year + 1),
+        }
+        if period in ranges:
+            first, last, calendar_year = ranges[period]
+            return f"{period} ({first}–{last} {calendar_year})"
+    if frequency == "HALF_YEARLY":
+        if period == "H1":
+            return f"H1 (April–September {start_year})"
+        if period == "H2":
+            return f"H2 (October {start_year}–March {start_year + 1})"
+    return ""
 
 
 class TimeStampedModel(models.Model):
@@ -62,6 +103,14 @@ class Vendor(TimeStampedModel):
             models.Index(fields=["vendor_name", "is_active"]),
             models.Index(fields=["vendor_code", "is_active"]),
         ]
+
+    def save(self, *args, **kwargs):
+        if not self.vendor_code:
+            year = timezone.now().year
+            self.vendor_code = _next_generated_code(
+                type(self), "vendor_code", f"VEN-{year}-"
+            )
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.vendor_code} - {self.vendor_name}"
@@ -131,6 +180,11 @@ class VendorQuestionCategory(TimeStampedModel):
     class Meta:
         ordering = ["display_order", "name"]
         verbose_name_plural = "Vendor question categories"
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            self.code = _next_generated_code(type(self), "code", "CAT-")
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -205,6 +259,13 @@ class VendorQuestion(TimeStampedModel):
             models.Index(fields=["reporting_year", "is_active"]),
         ]
 
+    def save(self, *args, **kwargs):
+        if not self.question_code:
+            self.question_code = _next_generated_code(
+                type(self), "question_code", "QUE-"
+            )
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.question_code} v{self.version}"
 
@@ -255,6 +316,11 @@ class VendorQuestionSet(TimeStampedModel):
 
     class Meta:
         ordering = ["name"]
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            self.code = _next_generated_code(type(self), "code", "QSET-")
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -313,8 +379,10 @@ class VendorAssignment(TimeStampedModel):
         choices=ReportingPeriodType.choices,
         default=ReportingPeriodType.ANNUAL,
     )
+    reporting_period = models.CharField(max_length=100, default="FULL_YEAR")
     reporting_period_label = models.CharField(
-        max_length=100, blank=True, help_text="Example: FY 2026-27 or Q1 FY 2026-27"
+        max_length=100, blank=True,
+        help_text="Generated from the reporting year, frequency, and period.",
     )
     period_start = models.DateField(null=True, blank=True)
     period_end = models.DateField(null=True, blank=True)
@@ -379,13 +447,29 @@ class VendorAssignment(TimeStampedModel):
                 fields=[
                     "vendor",
                     "reporting_year",
-                    "question_set_signature",
+                    "reporting_period",
+                    "question_set",
                     "version",
                 ],
                 condition=~Q(status=AssignmentStatus.CANCELLED),
-                name="uniq_vendor_period_question_signature_version",
+                name="uniq_vda_period_qset_ver",
             )
         ]
+
+    def save(self, *args, **kwargs):
+        if not self.assignment_code:
+            year = timezone.now().year
+            self.assignment_code = _next_generated_code(
+                type(self), "assignment_code", f"VDA-{year}-"
+            )
+        generated_label = format_reporting_period_label(
+            self.reporting_year,
+            self.reporting_period_type,
+            self.reporting_period,
+        )
+        if generated_label:
+            self.reporting_period_label = generated_label
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.assignment_code} - {self.vendor.vendor_name}"

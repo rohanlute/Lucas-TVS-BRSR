@@ -468,9 +468,30 @@
                     <!-- Section 1: Assignment Details fields -->
                     <section class="form-section">
                         <div class="row g-3">
+                            <div class="col-12 {% if form.title.errors %}has-error{% endif %}">
+                                <label class="field-label" for="{{ form.title.id_for_label }}">
+                                    {{ form.title.label }}{% if form.title.field.required %} <span class="required" style="color:var(--vaf-danger)">*</span>{% endif %}
+                                </label>
+                                {{ form.title }}
+                                {% if form.title.help_text %}<div class="field-help">{{ form.title.help_text }}</div>{% endif %}
+                                {% if form.title.errors %}<div class="field-errors">{{ form.title.errors }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="field-label" for="assignment-generated-code">Generated code</label>
+                                <input class="form-control" id="assignment-generated-code" value="{{ generated_code_preview }}" readonly>
+                                <div class="field-help">Generated automatically and cannot be changed.</div>
+                            </div>
+                            <div class="col-md-6 {% if form.vendor.errors %}has-error{% endif %}">
+                                <label class="field-label" for="{{ form.vendor.id_for_label }}">
+                                    {{ form.vendor.label }}{% if form.vendor.field.required %} <span class="required" style="color:var(--vaf-danger)">*</span>{% endif %}
+                                </label>
+                                {{ form.vendor }}
+                                {% if form.vendor.help_text %}<div class="field-help">{{ form.vendor.help_text }}</div>{% endif %}
+                                {% if form.vendor.errors %}<div class="field-errors">{{ form.vendor.errors }}</div>{% endif %}
+                            </div>
                             {% for field in form %}
-                                {% if field.name != 'plants' %}
-                                <div class="{% if field.name == 'title' or field.name == 'purpose' or field.name == 'question_set' %}col-12{% elif field.field.widget.input_type == 'checkbox' %}col-12{% else %}col-md-6{% endif %} {% if field.errors %}has-error{% endif %}">
+                                {% if field.name != 'plants' and field.name != 'title' and field.name != 'vendor' %}
+                                <div class="{% if field.name == 'purpose' or field.name == 'question_set' %}col-12{% elif field.field.widget.input_type == 'checkbox' %}col-12{% else %}col-md-6{% endif %} {% if field.errors %}has-error{% endif %}">
                                     {% if field.field.widget.input_type == 'checkbox' %}
                                         <label class="check-panel" for="{{ field.id_for_label }}">
                                             <div>{{ field }}</div>
@@ -768,4 +789,5 @@
     if (vendor) vendor.addEventListener("change", loadVendorContacts);
 })();
 </script>
+<script src="{% static 'js/vendor-assignment-period.js' %}"></script>
 {% endblock %}

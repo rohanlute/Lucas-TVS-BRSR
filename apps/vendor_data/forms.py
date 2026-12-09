@@ -13,7 +13,6 @@ DATETIME_INPUT = forms.DateTimeInput(
 )
 
 PLACEHOLDER_EXAMPLES = {
-    "vendor_code": "e.g. VND-001",
     "vendor_name": "e.g. ABC Components Pvt. Ltd.",
     "vendor_type": "e.g. IT services",
     "address": "e.g. Plot 12, Industrial Estate",
@@ -28,7 +27,6 @@ PLACEHOLDER_EXAMPLES = {
     "phone": "e.g. +91 98765 43210",
     "designation": "e.g. Sustainability Manager",
     "department": "e.g. EHS",
-    "question_code": "e.g. ENV-001",
     "question_text": "Enter the question vendors will answer",
     "help_text": "e.g. Include grid and renewable electricity",
     "example": "e.g. 1250000 kWh",
@@ -41,13 +39,61 @@ PLACEHOLDER_EXAMPLES = {
     "description": "e.g. Environmental disclosures and metrics",
     "reporting_year": "e.g. FY 2026-27",
     "title": "e.g. FY 2026-27 BRSR data collection",
-    "assignment_code": "e.g. VDA-2026-001",
     "purpose": "e.g. Annual supplier BRSR disclosure",
     "reporting_period_label": "e.g. FY 2026-27",
     "answer_text": "Enter your response",
     "answer_number": "e.g. 1250000",
     "reason": "Explain why this action is needed",
 }
+
+REPORTING_PERIOD_CHOICES = [
+    ("FULL_YEAR", "Full Financial Year"),
+    ("Q1", "Q1"), ("Q2", "Q2"), ("Q3", "Q3"), ("Q4", "Q4"),
+    ("H1", "H1"), ("H2", "H2"),
+    ("CUSTOM", "Custom period"),
+]
+PERIODS_BY_FREQUENCY = {
+    ReportingPeriodType.ANNUAL: {"FULL_YEAR"},
+    ReportingPeriodType.QUARTERLY: {"Q1", "Q2", "Q3", "Q4"},
+    ReportingPeriodType.HALF_YEARLY: {"H1", "H2"},
+    ReportingPeriodType.CUSTOM: {"CUSTOM"},
+}
+
+
+def _financial_year_choices(existing_year=""):
+    today = timezone.localdate()
+    current_start = today.year if today.month >= 4 else today.year - 1
+    years = [f"{year}-{(year + 1) % 100:02d}" for year in range(current_start, 1999, -1)]
+    if existing_year and existing_year not in years:
+        years.insert(0, existing_year)
+    return [(year, year) for year in years]
+
+
+def _current_financial_year():
+    today = timezone.localdate()
+    start = today.year if today.month >= 4 else today.year - 1
+    return f"{start}-{(start + 1) % 100:02d}"
+
+
+def _generated_reporting_period_label(year, frequency, period):
+    return format_reporting_period_label(year, frequency, period)
+
+
+def _has_duplicate_assignment(form, cleaned):
+    vendor = cleaned.get("vendor")
+    question_set = cleaned.get("question_set")
+    if not vendor or not question_set:
+        return False
+    assignments = VendorAssignment.objects.filter(
+        vendor=vendor,
+        reporting_year=cleaned.get("reporting_year"),
+        reporting_period=cleaned.get("reporting_period"),
+        question_set=question_set,
+        version=form.instance.version or 1,
+    ).exclude(status=AssignmentStatus.CANCELLED)
+    if form.instance.pk:
+        assignments = assignments.exclude(pk=form.instance.pk)
+    return assignments.exists()
 
 
 def add_bootstrap_classes(form):
@@ -131,7 +177,6 @@ class VendorForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Vendor
         fields = [
-            "vendor_code",
             "vendor_name",
             "category",
             "vendor_type",
@@ -150,9 +195,6 @@ class VendorForm(BootstrapFormMixin, forms.ModelForm):
             "address": forms.Textarea(attrs={"rows": 3}),
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
-
-    def clean_vendor_code(self):
-        return self.cleaned_data["vendor_code"].strip().upper()
 
     def clean_vendor_name(self):
         return self.cleaned_data["vendor_name"].strip()
@@ -227,11 +269,8 @@ class VendorContactForVendorForm(VendorContactForm):
 class VendorQuestionCategoryForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = VendorQuestionCategory
-        fields = ["name", "code", "description", "is_active"]
+        fields = ["name", "description", "is_active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
-
-    def clean_code(self):
-        return self.cleaned_data["code"].strip().lower().replace(" ", "-")
 
 
 class VendorQuestionForm(BootstrapFormMixin, forms.ModelForm):
@@ -242,7 +281,6 @@ class VendorQuestionForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = VendorQuestion
         fields = [
-            "question_code",
             "version",
             "question_text",
             "category",
@@ -268,9 +306,6 @@ class VendorQuestionForm(BootstrapFormMixin, forms.ModelForm):
             if value != AnswerType.FILE
         ]
 
-    def clean_question_code(self):
-        return self.cleaned_data["question_code"].strip().upper()
-
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("answer_type") == AnswerType.TABLE:
@@ -291,11 +326,8 @@ class VendorQuestionForm(BootstrapFormMixin, forms.ModelForm):
 class VendorQuestionSetForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = VendorQuestionSet
-        fields = ["name", "code", "description", "is_active"]
+        fields = ["name", "description", "is_active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
-
-    def clean_code(self):
-        return self.cleaned_data["code"].strip().lower().replace(" ", "-")
 
 
 class VendorQuestionSetItemForm(BootstrapFormMixin, forms.ModelForm):
@@ -326,15 +358,19 @@ VendorQuestionSetItemFormSet = inlineformset_factory(
 class VendorAssignmentForm(BootstrapFormMixin, forms.ModelForm):
     """Main assignment details; question snapshots and status are service-managed."""
 
+    reporting_year = forms.ChoiceField(choices=())
+    reporting_period = forms.ChoiceField(choices=REPORTING_PERIOD_CHOICES, required=False)
+    reporting_period_label = forms.CharField(required=False)
+
     class Meta:
         model = VendorAssignment
         fields = [
             "title",
-            "assignment_code",
             "vendor",
             "purpose",
             "reporting_year",
             "reporting_period_type",
+            "reporting_period",
             "reporting_period_label",
             "plants",
             "due_at",
@@ -350,37 +386,104 @@ class VendorAssignmentForm(BootstrapFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["vendor"].queryset = Vendor.objects.filter(is_active=True)
         self.fields["question_set"].queryset = VendorQuestionSet.objects.filter(is_active=True)
+        self.fields["reporting_period"].choices = [
+            ("", "Select reporting period type"),
+            *REPORTING_PERIOD_CHOICES,
+        ]
+        existing_year = self.instance.reporting_year if self.instance.pk else ""
+        self.fields["reporting_year"].choices = _financial_year_choices(existing_year)
+        if not self.is_bound and not existing_year:
+            self.initial["reporting_year"] = _current_financial_year()
+            self.initial["reporting_period_type"] = ""
+            self.initial["reporting_period"] = ""
+            self.initial["reporting_period_label"] = ""
+            label_widget = self.fields["reporting_period_label"].widget
+            label_widget.attrs["data-active-placeholder"] = label_widget.attrs.get("placeholder", "")
+            label_widget.attrs["placeholder"] = "Select reporting period type"
+        frequency = (
+            self.data.get(self.add_prefix("reporting_period_type"))
+            if self.is_bound else self.initial.get(
+                "reporting_period_type", self.instance.reporting_period_type
+            )
+        )
+        is_custom = frequency == ReportingPeriodType.CUSTOM
+        self.fields["reporting_period_label"].disabled = not is_custom
+        if not self.is_bound:
+            period = self.initial.get(
+                "reporting_period", self.instance.reporting_period
+            )
+            if not self.instance.pk and frequency == ReportingPeriodType.ANNUAL:
+                period = "FULL_YEAR"
+                self.initial["reporting_period"] = period
+            year = self.initial.get("reporting_year", existing_year or _current_financial_year())
+            if is_custom:
+                label = self.instance.reporting_period_label if self.instance.pk else ""
+            elif frequency:
+                label = _generated_reporting_period_label(year, frequency, period)
+            else:
+                label = ""
+            self.initial["reporting_period_label"] = label
         # Use a consistent local datetime format for datetime-local controls.
         if self.instance and self.instance.pk and self.instance.due_at:
             self.initial["due_at"] = timezone.localtime(self.instance.due_at).strftime("%Y-%m-%dT%H:%M")
-
-    def clean_assignment_code(self):
-        return self.cleaned_data["assignment_code"].strip().upper()
 
     def clean(self):
         cleaned = super().clean()
         due_at = cleaned.get("due_at")
         question_set = cleaned.get("question_set")
+        frequency = cleaned.get("reporting_period_type")
+        period = cleaned.get("reporting_period")
+        if not period:
+            period = {
+                ReportingPeriodType.ANNUAL: "FULL_YEAR",
+                ReportingPeriodType.QUARTERLY: "Q1",
+                ReportingPeriodType.HALF_YEARLY: "H1",
+                ReportingPeriodType.CUSTOM: "CUSTOM",
+            }.get(frequency, "")
+        if frequency == ReportingPeriodType.CUSTOM:
+            custom_label = (cleaned.get("reporting_period_label") or "").strip()
+            if not custom_label:
+                self.add_error("reporting_period_label", "Enter a label for the custom reporting period.")
+            else:
+                cleaned["reporting_period"] = custom_label
+                cleaned["reporting_period_label"] = custom_label
+        else:
+            cleaned["reporting_period"] = period
+        if frequency != ReportingPeriodType.CUSTOM and frequency and period not in PERIODS_BY_FREQUENCY.get(frequency, set()):
+            self.add_error("reporting_period", "Select a period that matches the reporting frequency.")
+        if frequency != ReportingPeriodType.CUSTOM and cleaned.get("reporting_year") and frequency and period:
+            cleaned["reporting_period_label"] = _generated_reporting_period_label(
+                cleaned["reporting_year"], frequency, period
+            )
 
         if due_at and due_at <= timezone.now() and not self.instance.pk:
             self.add_error("due_at", "Due date must be in the future when creating an assignment.")
         if question_set and not question_set.items.filter(question__is_active=True).exists():
             self.add_error("question_set", "The selected question set does not contain any active questions.")
+        if _has_duplicate_assignment(self, cleaned):
+            self.add_error(
+                "reporting_period",
+                "An active assignment already exists for this vendor, reporting year, period, question set, and version.",
+            )
         return cleaned
 
 
 class VendorAssignmentDetailsForm(BootstrapFormMixin, forms.ModelForm):
     """Edit assignment details without changing its vendor or question snapshot."""
 
+    reporting_year = forms.ChoiceField(choices=())
+    reporting_period = forms.ChoiceField(choices=REPORTING_PERIOD_CHOICES, required=False)
+    reporting_period_label = forms.CharField(required=False)
+
     class Meta:
         model = VendorAssignment
         fields = [
             "title",
-            "assignment_code",
             "vendor",
             "purpose",
             "reporting_year",
             "reporting_period_type",
+            "reporting_period",
             "reporting_period_label",
             "plants",
             "due_at",
@@ -394,9 +497,32 @@ class VendorAssignmentDetailsForm(BootstrapFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field_name in ("assignment_code", "vendor", "question_set"):
+        for field_name in ("vendor", "question_set"):
             self.fields[field_name].disabled = True
-        self.fields["assignment_code"].help_text = "Assignment code cannot be changed."
+        self.fields["reporting_year"].choices = _financial_year_choices(self.instance.reporting_year)
+        frequency = (
+            self.data.get(self.add_prefix("reporting_period_type"))
+            if self.is_bound else self.instance.reporting_period_type
+        )
+        current_period = self.instance.reporting_period
+        if (
+            frequency == ReportingPeriodType.CUSTOM
+            and current_period not in dict(REPORTING_PERIOD_CHOICES)
+        ):
+            self.fields["reporting_period"].choices = [
+                *REPORTING_PERIOD_CHOICES,
+                (current_period, current_period),
+            ]
+        self.fields["reporting_period_label"].disabled = frequency != ReportingPeriodType.CUSTOM
+        if not self.is_bound:
+            if frequency == ReportingPeriodType.CUSTOM:
+                self.initial["reporting_period_label"] = self.instance.reporting_period_label
+            else:
+                self.initial["reporting_period_label"] = _generated_reporting_period_label(
+                    self.instance.reporting_year or _current_financial_year(),
+                    frequency,
+                    self.instance.reporting_period,
+                )
         self.fields["vendor"].help_text = "Vendor cannot be changed after assignment creation."
         self.fields["question_set"].help_text = (
             "Question set cannot be changed because this assignment uses a fixed question snapshot."
@@ -408,24 +534,37 @@ class VendorAssignmentDetailsForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        reporting_year = cleaned.get("reporting_year")
-        if (
-            self.instance.pk
-            and reporting_year
-            and self.instance.status != AssignmentStatus.CANCELLED
-            and VendorAssignment.objects.filter(
-                vendor=self.instance.vendor,
-                reporting_year=reporting_year,
-                question_set_signature=self.instance.question_set_signature,
-                version=self.instance.version,
-            )
-            .exclude(pk=self.instance.pk)
-            .exclude(status=AssignmentStatus.CANCELLED)
-            .exists()
-        ):
+        frequency = cleaned.get("reporting_period_type")
+        period = cleaned.get("reporting_period")
+        if not period:
+            period = {
+                ReportingPeriodType.ANNUAL: "FULL_YEAR",
+                ReportingPeriodType.QUARTERLY: "Q1",
+                ReportingPeriodType.HALF_YEARLY: "H1",
+                ReportingPeriodType.CUSTOM: "CUSTOM",
+            }.get(frequency, "")
+        if frequency == ReportingPeriodType.CUSTOM:
+            custom_label = (cleaned.get("reporting_period_label") or "").strip()
+            if not custom_label:
+                self.add_error("reporting_period_label", "Enter a label for the custom reporting period.")
+            else:
+                cleaned["reporting_period"] = custom_label
+                cleaned["reporting_period_label"] = custom_label
+        else:
+            cleaned["reporting_period"] = period
+        if frequency != ReportingPeriodType.CUSTOM and frequency and period not in PERIODS_BY_FREQUENCY.get(frequency, set()):
             self.add_error(
-                "reporting_year",
-                "An active assignment already exists for this vendor, reporting year, and question set.",
+                "reporting_period",
+                "Select a period that matches the reporting frequency.",
+            )
+        if frequency != ReportingPeriodType.CUSTOM and cleaned.get("reporting_year") and frequency and period:
+            cleaned["reporting_period_label"] = _generated_reporting_period_label(
+                cleaned["reporting_year"], frequency, period
+            )
+        if self.instance.status != AssignmentStatus.CANCELLED and _has_duplicate_assignment(self, cleaned):
+            self.add_error(
+                "reporting_period",
+                "An active assignment already exists for this vendor, reporting year, period, question set, and version.",
             )
         return cleaned
 

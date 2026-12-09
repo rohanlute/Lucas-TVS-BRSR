@@ -18,6 +18,7 @@ from django.views.generic import (
     TemplateView, ListView, DetailView, CreateView, UpdateView, DeleteView, FormView, View
 )
 from .models import *
+from .models import _next_generated_code
 from .forms import *
 from .table_questions import build_table_presentation, validate_table_response
 from .dashboard_analytics import *
@@ -29,6 +30,30 @@ class InternalAccessMixin(LoginRequiredMixin, UserPassesTestMixin):
     def test_func(self):
         user = self.request.user
         return user.is_authenticated and (user.is_staff or user.is_superuser)
+
+
+class GeneratedCodePreviewMixin:
+    generated_code_model = None
+    generated_code_field = ""
+    generated_code_prefix = ""
+    generated_code_yearly = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        obj = getattr(self, "object", None)
+        if obj and obj.pk:
+            code = getattr(obj, self.generated_code_field)
+        else:
+            prefix = self.generated_code_prefix
+            if self.generated_code_yearly:
+                prefix = f"{prefix}{timezone.now().year}-"
+            code = _next_generated_code(
+                self.generated_code_model,
+                self.generated_code_field,
+                prefix,
+            )
+        context["generated_code_preview"] = code
+        return context
 
 
 class VendorPortalAccessMixin(LoginRequiredMixin):
@@ -228,8 +253,12 @@ class VendorListView(InternalAccessMixin, ListView):
         return qs
 
 
-class VendorCreateView(InternalAccessMixin, CreateView):
+class VendorCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, CreateView):
     model = Vendor
+    generated_code_model = Vendor
+    generated_code_field = "vendor_code"
+    generated_code_prefix = "VEN-"
+    generated_code_yearly = True
     form_class = VendorForm
     template_name = 'vendor_data_collection/vendor_form.html'
     success_url = reverse_lazy('vendor_data_collection:vendor-list')
@@ -242,8 +271,12 @@ class VendorCreateView(InternalAccessMixin, CreateView):
         return response
 
 
-class VendorUpdateView(InternalAccessMixin, UpdateView):
+class VendorUpdateView(InternalAccessMixin, GeneratedCodePreviewMixin, UpdateView):
     model = Vendor
+    generated_code_model = Vendor
+    generated_code_field = "vendor_code"
+    generated_code_prefix = "VEN-"
+    generated_code_yearly = True
     form_class = VendorForm
     template_name = 'vendor_data_collection/vendor_form.html'
     success_url = reverse_lazy('vendor_data_collection:vendor-list')
@@ -330,15 +363,21 @@ class QuestionCategoryListView(InternalAccessMixin, ListView):
     context_object_name = 'categories'
 
 
-class QuestionCategoryCreateView(InternalAccessMixin, CreateView):
+class QuestionCategoryCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, CreateView):
     model = VendorQuestionCategory
+    generated_code_model = VendorQuestionCategory
+    generated_code_field = "code"
+    generated_code_prefix = "CAT-"
     form_class = VendorQuestionCategoryForm
     template_name = 'vendor_data_collection/category_form.html'
     success_url = reverse_lazy('vendor_data_collection:category-list')
 
 
-class QuestionCategoryUpdateView(InternalAccessMixin, UpdateView):
+class QuestionCategoryUpdateView(InternalAccessMixin, GeneratedCodePreviewMixin, UpdateView):
     model = VendorQuestionCategory
+    generated_code_model = VendorQuestionCategory
+    generated_code_field = "code"
+    generated_code_prefix = "CAT-"
     form_class = VendorQuestionCategoryForm
     template_name = 'vendor_data_collection/category_form.html'
     success_url = reverse_lazy('vendor_data_collection:category-list')
@@ -370,8 +409,11 @@ class QuestionListView(InternalAccessMixin, ListView):
         return context
 
 
-class QuestionCreateView(InternalAccessMixin, CreateView):
+class QuestionCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, CreateView):
     model = VendorQuestion
+    generated_code_model = VendorQuestion
+    generated_code_field = "question_code"
+    generated_code_prefix = "QUE-"
     form_class = VendorQuestionForm
     template_name = 'vendor_data_collection/question_form.html'
     success_url = reverse_lazy('vendor_data_collection:question-list')
@@ -388,8 +430,11 @@ class QuestionCreateView(InternalAccessMixin, CreateView):
         return self.form_invalid(form)
 
 
-class QuestionUpdateView(InternalAccessMixin, UpdateView):
+class QuestionUpdateView(InternalAccessMixin, GeneratedCodePreviewMixin, UpdateView):
     model = VendorQuestion
+    generated_code_model = VendorQuestion
+    generated_code_field = "question_code"
+    generated_code_prefix = "QUE-"
     form_class = VendorQuestionForm
     template_name = 'vendor_data_collection/question_form.html'
     success_url = reverse_lazy('vendor_data_collection:question-list')
@@ -410,8 +455,11 @@ class QuestionSetListView(InternalAccessMixin, ListView):
     context_object_name = 'question_sets'
 
 
-class QuestionSetCreateView(InternalAccessMixin, CreateView):
+class QuestionSetCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, CreateView):
     model = VendorQuestionSet
+    generated_code_model = VendorQuestionSet
+    generated_code_field = "code"
+    generated_code_prefix = "QSET-"
     form_class = VendorQuestionSetForm
     template_name = 'vendor_data_collection/question_set_form.html'
     success_url = reverse_lazy('vendor_data_collection:question-set-list')
@@ -445,8 +493,11 @@ class QuestionSetCreateView(InternalAccessMixin, CreateView):
         return self.render_to_response(self.get_context_data(form=form, item_formset=item_formset))
 
 
-class QuestionSetUpdateView(InternalAccessMixin, UpdateView):
+class QuestionSetUpdateView(InternalAccessMixin, GeneratedCodePreviewMixin, UpdateView):
     model = VendorQuestionSet
+    generated_code_model = VendorQuestionSet
+    generated_code_field = "code"
+    generated_code_prefix = "QSET-"
     form_class = VendorQuestionSetForm
     template_name = 'vendor_data_collection/question_set_form.html'
     success_url = reverse_lazy('vendor_data_collection:question-set-list')
@@ -500,8 +551,12 @@ class AssignmentListView(InternalAccessMixin, ListView):
         return qs
 
 
-class AssignmentCreateView(InternalAccessMixin, CreateView):
+class AssignmentCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, CreateView):
     model = VendorAssignment
+    generated_code_model = VendorAssignment
+    generated_code_field = "assignment_code"
+    generated_code_prefix = "VDA-"
+    generated_code_yearly = True
     form_class = VendorAssignmentForm
     template_name = 'vendor_data_collection/assignment_form.html'
 
@@ -555,8 +610,12 @@ class AssignmentCreateView(InternalAccessMixin, CreateView):
         return reverse('vendor_data_collection:assignment-detail', kwargs={'pk': self.object.pk})
 
 
-class AssignmentUpdateView(InternalAccessMixin, UpdateView):
+class AssignmentUpdateView(InternalAccessMixin, GeneratedCodePreviewMixin, UpdateView):
     model = VendorAssignment
+    generated_code_model = VendorAssignment
+    generated_code_field = "assignment_code"
+    generated_code_prefix = "VDA-"
+    generated_code_yearly = True
     form_class = VendorAssignmentDetailsForm
     template_name = 'vendor_data_collection/assignment_edit_form.html'
     context_object_name = 'assignment'
@@ -600,6 +659,7 @@ class AssignmentUpdateView(InternalAccessMixin, UpdateView):
             'purpose': assignment.purpose,
             'reporting_year': assignment.reporting_year,
             'reporting_period_type': assignment.reporting_period_type,
+            'reporting_period': assignment.reporting_period,
             'reporting_period_label': assignment.reporting_period_label,
             'period_start': assignment.period_start.isoformat() if assignment.period_start else None,
             'period_end': assignment.period_end.isoformat() if assignment.period_end else None,
@@ -860,7 +920,7 @@ class SubmittedDataCSVView(InternalAccessMixin, View):
         from io import StringIO
         output = StringIO()
         writer = csv.writer(output)
-        writer.writerow(['Vendor', 'Assignment', 'Reporting Year', 'Question Code', 'Question', 'Answer', 'Submitted At', 'Confirmation ID'])
+        writer.writerow(['Vendor', 'Assignment', 'Reporting Year', 'Reporting Period', 'Question Code', 'Question', 'Answer', 'Submitted At', 'Confirmation ID'])
         qs = VendorAssignment.objects.filter(status__in=[AssignmentStatus.SUBMITTED, AssignmentStatus.CLOSED]).select_related('vendor').prefetch_related('assigned_questions__response', 'submission_records')
         for assignment in qs:
             latest = assignment.submission_records.filter(status=SubmissionStatus.SUBMITTED).first()
@@ -871,7 +931,7 @@ class SubmittedDataCSVView(InternalAccessMixin, View):
                     answer = response.get_answer_value()
                     if isinstance(answer, (dict, list)):
                         answer = json.dumps(answer, ensure_ascii=False)
-                writer.writerow([assignment.vendor.vendor_name, assignment.assignment_code, assignment.reporting_year, question.question_code, question.question_text, answer, latest.submitted_at.isoformat() if latest else '', latest.confirmation_id if latest else ''])
+                writer.writerow([assignment.vendor.vendor_name, assignment.assignment_code, assignment.reporting_year, assignment.reporting_period_label, question.question_code, question.question_text, answer, latest.submitted_at.isoformat() if latest else '', latest.confirmation_id if latest else ''])
         result = HttpResponse(output.getvalue(), content_type='text/csv; charset=utf-8')
         result['Content-Disposition'] = 'attachment; filename="vendor-submitted-data.csv"'
         return result
