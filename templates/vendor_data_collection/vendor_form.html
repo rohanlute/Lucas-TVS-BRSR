@@ -527,6 +527,11 @@
                     </div>
 
                     <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="field-label" for="vendor-generated-code">Generated code</label>
+                            <input class="form-control" id="vendor-generated-code" value="{{ generated_code_preview }}" readonly>
+                            <div class="field-help">Generated automatically and cannot be changed.</div>
+                        </div>
                         {% for field in form %}
                             {% if field.name != 'plants' and field.name != 'notes' %}
                                 {% if field.field.widget.input_type == 'checkbox' %}
@@ -663,7 +668,7 @@
                         <div class="schedule-timeline">
                             <div class="schedule-step">
                                 <strong>Master details</strong>
-                                <span>Name, code, and contact information.</span>
+                                <span>Name and contact information. Vendor codes are generated automatically.</span>
                             </div>
                             <div class="schedule-step">
                                 <strong>Plant mapping</strong>

@@ -451,7 +451,7 @@
                 <span class="sep">·</span>
                 <span><i class="fas fa-hashtag"></i> {{ assignment.assignment_code }}</span>
                 <span class="sep">·</span>
-                <span><i class="fas fa-calendar-alt"></i> {{ assignment.reporting_year }}</span>
+                <span><i class="fas fa-calendar-alt"></i> {{ assignment.reporting_period_label|default:assignment.reporting_year }}</span>
             </div>
         </div>
         <a class="btn-back" href="{% url 'vendor_data_collection:portal-dashboard' %}">
