@@ -613,7 +613,7 @@
                     <!-- Actions -->
                     <div class="form-actions">
                         <a class="news-btn news-btn-outline" href="{% url 'vendor_data_collection:assignment-list' %}">Cancel</a>
-                        <button class="news-btn news-btn-primary" type="submit">
+                        <button class="news-btn news-btn-primary" type="submit" id="assignment-submit-button">
                             <i class="fas fa-check-circle"></i> Create assignment
                         </button>
                     </div>
@@ -646,6 +646,20 @@
 (function() {
     const form = document.getElementById("assignment-form");
     if (!form) return;
+
+    const submitButton = document.getElementById("assignment-submit-button");
+    form.addEventListener("submit", function(event) {
+        if (form.dataset.submitting === "true") {
+            event.preventDefault();
+            return;
+        }
+        form.dataset.submitting = "true";
+        form.setAttribute("aria-busy", "true");
+        if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Creating assignment…';
+        }
+    });
 
     const vendor = form.querySelector("#id_vendor");
     const contactGrid = form.querySelector("#contact-selection-grid");

@@ -1,10 +1,11 @@
 """Vendor portal account provisioning and assignment invitation email delivery."""
 import logging
 import secrets
+from threading import Thread
 from urllib.parse import urlsplit
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import close_old_connections, transaction
 from django.urls import reverse
 from django.utils import timezone
 from apps.email_master.services import EmailService
@@ -149,7 +150,7 @@ def send_assignment_invitation(link_id, portal_url, assignment_url, is_update=Fa
 
 
 def queue_assignment_invitations(assignment, request, is_update=False):
-    """Queue invitations after the assignment/contact transaction commits."""
+    """Dispatch invitations in the background after the assignment commits."""
     from django.db import transaction as db_transaction
 
     portal_url = request.build_absolute_uri(reverse("vendor_data_collection:portal-login"))
@@ -162,5 +163,48 @@ def queue_assignment_invitations(assignment, request, is_update=False):
         )
         db_transaction.on_commit(
             lambda current_link_id=link_id, current_portal=portal_url, current_assignment=assignment_url, current_is_update=is_update:
-                send_assignment_invitation(current_link_id, current_portal, current_assignment, current_is_update)
+                _dispatch_assignment_invitation(
+                    current_link_id,
+                    current_portal,
+                    current_assignment,
+                    current_is_update,
+                )
         )
+
+
+def run_assignment_invitation_in_background(link_id, portal_url, assignment_url, is_update=False):
+    """Send one invitation outside the request with a fresh DB connection."""
+    close_old_connections()
+    try:
+        return send_assignment_invitation(link_id, portal_url, assignment_url, is_update)
+    finally:
+        close_old_connections()
+
+
+def _dispatch_assignment_invitation(link_id, portal_url, assignment_url, is_update):
+    VendorAssignmentContact.objects.filter(pk=link_id).update(invitation_status="QUEUED")
+    try:
+        from .tasks import send_vendor_assignment_invitation
+
+        send_vendor_assignment_invitation.apply_async(
+            args=[link_id, portal_url, assignment_url, is_update],
+            retry=False,
+        )
+        return True
+    except Exception:
+        logger.exception(
+            "Could not queue vendor assignment invitation %s; using background fallback",
+            link_id,
+        )
+        try:
+            Thread(
+                target=run_assignment_invitation_in_background,
+                args=(link_id, portal_url, assignment_url, is_update),
+                name=f"vendor-assignment-invite-{link_id}",
+                daemon=True,
+            ).start()
+            return True
+        except Exception:
+            logger.exception("Could not start vendor invitation fallback for link %s", link_id)
+            VendorAssignmentContact.objects.filter(pk=link_id).update(invitation_status="FAILED")
+            return False

@@ -589,7 +589,10 @@ class AssignmentCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, Creat
             self.object = assignment
             from .invitations import queue_assignment_invitations
             queue_assignment_invitations(assignment, self.request)
-            messages.success(self.request, 'Assignment created and question snapshots generated.')
+            messages.success(
+                self.request,
+                'Success! We have saved your assignment and started notifying the vendors.',
+            )
             return redirect(self.get_success_url())
         except ValidationError:
             return self.form_invalid(form)
@@ -649,7 +652,10 @@ class AssignmentUpdateView(InternalAccessMixin, GeneratedCodePreviewMixin, Updat
         self.object = assignment
         from .invitations import queue_assignment_invitations
         queue_assignment_invitations(assignment, self.request, is_update=True)
-        messages.success(self.request, 'Assignment details updated.')
+        messages.success(
+            self.request,
+            'Success! We have saved your assignment and started notifying the vendors.',
+        )
         return redirect(self.get_success_url())
 
     @staticmethod

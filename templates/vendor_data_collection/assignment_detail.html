@@ -1340,11 +1340,6 @@
                 </div>
 
                 <div class="notes-block">
-                    <span class="dt">Instructions</span>
-                    <p class="dd">{{ assignment.instructions|default:"—"|linebreaksbr }}</p>
-                </div>
-
-                <div class="notes-block">
                     <span class="dt">Participating contacts</span>
                     {% for link in assignment.contacts.all %}
                         <div class="contact-row">
