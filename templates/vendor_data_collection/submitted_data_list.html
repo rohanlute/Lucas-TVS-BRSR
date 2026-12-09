@@ -408,7 +408,7 @@
                             {{ s.assignment.assignment_code }}
                             <div class="muted">{{ s.assignment.title }}</div>
                         </td>
-                        <td>{{ s.assignment.reporting_year }}</td>
+                        <td>{{ s.assignment.reporting_year }}<div class="muted">{{ s.assignment.reporting_period_label|default:s.assignment.reporting_year }}</div></td>
                         <td>{{ s.submitted_by_contact|default:s.submitted_by_user|default:"—" }}</td>
                         <td>{{ s.submitted_at|date:"d M Y H:i" }}</td>
                         <td><span class="confirm-id">{{ s.confirmation_id }}</span></td>

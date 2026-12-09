@@ -413,6 +413,11 @@
                     </div>
 
                     <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="field-label" for="category-generated-code">Generated code</label>
+                            <input class="form-control" id="category-generated-code" value="{{ generated_code_preview }}" readonly>
+                            <div class="field-help">Generated automatically and cannot be changed.</div>
+                        </div>
                         {% for field in form %}
                             
                             <!-- Render Boolean Fields as Check Panels -->

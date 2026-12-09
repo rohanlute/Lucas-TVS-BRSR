@@ -381,7 +381,7 @@
                             <td>
                                 <strong>{{ a.vendor.vendor_name }}</strong>
                             </td>
-                            <td>{{ a.reporting_year }}</td>
+                            <td>{{ a.reporting_year }}<div class="muted small">{{ a.reporting_period_label|default:a.reporting_year }}</div></td>
                             <td>
                                 {{ a.due_at|date:"d M Y, H:i" }}
                             </td>

@@ -30,9 +30,14 @@
         <section class="form-section">
           <div class="form-section-title">
             <span class="step-number">01</span>
-            <div><h2>Question details</h2><p>Set the question code, category, response type, and question text.</p></div>
+            <div><h2>Question details</h2><p>Set the category, response type, and question text. A question code is generated automatically.</p></div>
           </div>
           <div class="row g-3">
+            <div class="col-md-6">
+              <label class="field-label" for="question-generated-code">Generated code</label>
+              <input class="form-control" id="question-generated-code" value="{{ generated_code_preview }}" readonly>
+              <div class="field-help">Generated automatically and cannot be changed.</div>
+            </div>
             {% for field in form %}
               {% if field.name != 'table_configuration' %}
               <div class="{% if field.name == 'question_text' or field.name == 'help_text' or field.name == 'example' %}col-12{% elif field.field.widget.input_type == 'checkbox' %}col-12{% else %}col-md-6{% endif %} {% if field.errors %}has-error{% endif %}">
@@ -116,7 +121,7 @@
         <section class="news-card">
           <div class="news-card-head"><h2><i class="fas fa-info-circle me-2 text-primary"></i>Question setup</h2></div>
           <div class="news-card-body">
-            <div class="status-note"><i class="fas fa-layer-group"></i><div>Choose a clear code and the response type vendors should use.</div></div>
+            <div class="status-note"><i class="fas fa-layer-group"></i><div>Question codes are generated automatically. Choose the response type vendors should use.</div></div>
             <div class="status-note" style="background:#f6f8fc;color:#4b5563"><i class="fas fa-snowflake"></i><div>Existing assignment snapshots remain unchanged when you edit a question.</div></div>
           </div>
         </section>
