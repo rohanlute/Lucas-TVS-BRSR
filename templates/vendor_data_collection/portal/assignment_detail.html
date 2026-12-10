@@ -536,7 +536,7 @@
         </div>
         {% endif %}
 
-        <form method="post" action="{% url 'vendor_data_collection:portal-response-save' assignment.pk q.pk %}">
+        <form method="post" enctype="multipart/form-data" action="{% url 'vendor_data_collection:portal-response-save' assignment.pk q.pk %}">
             {% csrf_token %} 
             {% with response=q.response %} 
             
@@ -683,16 +683,10 @@
                     {% endif %}
                 
                 {% elif q.answer_type == 'FILE' %}
-                    <p class="text-muted" style="margin-bottom:0; font-size: 14px;">Upload supporting documents in the evidence section below.</p>
+                    <p class="text-muted" style="margin-bottom:0; font-size: 14px;">Choose a supporting document below and save it with your answer.</p>
                 {% endif %}
             
             <div class="question-actions">
-                {% if assignment.is_editable_by_vendor %}
-                <button class="btn btn-primary" type="submit">
-                    <i class="fas fa-save"></i> Save answer
-                </button>
-                {% endif %}
-                
                 {% if response.last_saved_at %}
                 <div class="save-status">
                     <i class="fas fa-check-circle"></i> Last saved {{ response.last_saved_at|date:"d M Y H:i" }}
@@ -718,23 +712,16 @@
                 </div>
                 {% endif %}
             </div>
-            {% endwith %}
-        </form>
-
         <!-- Evidence Section -->
         <div class="evidence-section">
             <div class="evidence-header">
                 <i class="fas fa-paperclip"></i> Supporting evidence
             </div>
             {% if assignment.is_editable_by_vendor %}
-            <form method="post" enctype="multipart/form-data" action="{% url 'vendor_data_collection:portal-evidence-upload' assignment.pk q.pk %}" class="evidence-upload">
-                {% csrf_token %}
-                <input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.doc,.docx" title="Choose an evidence file">
+            <div class="evidence-upload">
+                <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.doc,.docx" title="Choose an evidence file">
                 <input type="text" name="description" placeholder="Describe this evidence (optional)" class="form-control">
-                <button class="btn" {% if not assignment.is_editable_by_vendor %}disabled{% endif %}>
-                    <i class="fas fa-upload"></i> Upload
-                </button>
-            </form>
+            </div>
             {% endif %}
             
             {% if response %}
@@ -743,13 +730,22 @@
                 {% for evidence in response.evidence.all %}
                 <div class="evidence-item">
                     <i class="fas fa-file"></i>
-                    <span><strong>{{ evidence.original_filename }}</strong> · {{ evidence.file_size|filesizeformat }}</span>
+                    <span><a href="{% url 'vendor_data_collection:portal-evidence-download' evidence.pk %}"><strong>{{ evidence.original_filename }}</strong></a> | {{ evidence.file_size|filesizeformat }}{% if evidence.description %}<br><small class="text-muted">{{ evidence.description }}</small>{% endif %}</span>
                 </div>
                 {% endfor %}
             </div>
             {% endif %}
             {% endif %}
+            {% if assignment.is_editable_by_vendor %}
+            <div class="question-actions">
+                <button class="btn btn-primary" type="submit">
+                    <i class="fas fa-save"></i> Save answer and upload evidence
+                </button>
+            </div>
+            {% endif %}
         </div>
+        {% endwith %}
+        </form>
 
     </div>
     {% endfor %}

@@ -50,6 +50,7 @@ urlpatterns = [
     path('portal/assignments/<int:pk>/', views.VendorPortalAssignmentDetailView.as_view(), name='portal-assignment-detail'),
     path('portal/assignments/<int:assignment_pk>/questions/<int:question_pk>/save/', views.VendorPortalResponseUpdateView.as_view(), name='portal-response-save'),
     path('portal/assignments/<int:assignment_pk>/questions/<int:question_pk>/evidence/', views.VendorPortalEvidenceUploadView.as_view(), name='portal-evidence-upload'),
+    path('portal/evidence/<int:pk>/download/', views.VendorPortalEvidenceDownloadView.as_view(), name='portal-evidence-download'),
     path('portal/assignments/<int:pk>/submit/', views.VendorPortalSubmitAssignmentView.as_view(), name='portal-assignment-submit'),
     path('portal/submissions/<int:pk>/complete/', views.VendorPortalSubmissionCompleteView.as_view(), name='portal-submission-complete'),
 ]

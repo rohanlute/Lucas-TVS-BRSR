@@ -375,7 +375,6 @@ class VendorAssignmentForm(BootstrapFormMixin, forms.ModelForm):
             "plants",
             "due_at",
             "question_set",
-            "allow_shared_access",
         ]
         widgets = {
             "purpose": forms.Textarea(attrs={"rows": 2}),
@@ -697,7 +696,7 @@ class VendorResponseForm(BootstrapFormMixin, forms.ModelForm):
                             widget=forms.SelectMultiple(attrs={"class": "form-select"}),
                         )
                 elif answer_type == AnswerType.FILE:
-                    # Evidence is uploaded using VendorResponseEvidenceForm.
+                    self.fields["answer_json"].required = False
                     self.fields["answer_json"].help_text = "Upload supporting files in the evidence section."
         add_bootstrap_classes(self)
 
