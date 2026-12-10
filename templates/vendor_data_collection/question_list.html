@@ -420,7 +420,6 @@
                             <th>Question</th>
                             <th>Category</th>
                             <th>Answer type</th>
-                            <th>Required</th>
                             <th>Status</th>
                             <th style="width:100px;">Actions</th>
                         </tr>
@@ -437,15 +436,6 @@
                                 <span class="badge badge-muted">{{ q.category.name }}</span>
                             </td>
                             <td>{{ q.get_answer_type_display }}</td>
-                            <td>
-                                {% if q.is_required %}
-                                    <span class="badge badge-success">
-                                        <i class="fas fa-check" style="font-size:9px;margin-right:2px;"></i>Yes
-                                    </span>
-                                {% else %}
-                                    <span class="badge badge-muted">No</span>
-                                {% endif %}
-                            </td>
                             <td>
                                 {% if q.is_active %}
                                     <span class="badge badge-success">

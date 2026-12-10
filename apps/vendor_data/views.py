@@ -9,7 +9,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import FileResponse, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -250,7 +250,7 @@ class VendorListView(InternalAccessMixin, ListView):
             qs = qs.filter(is_active=True)
         elif status == 'inactive':
             qs = qs.filter(is_active=False)
-        return qs
+        return qs.order_by('-created_at', '-updated_at')
 
 
 class VendorCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, CreateView):
@@ -362,6 +362,9 @@ class QuestionCategoryListView(InternalAccessMixin, ListView):
     template_name = 'vendor_data_collection/category_list.html'
     context_object_name = 'categories'
 
+    def get_queryset(self):
+        return VendorQuestionCategory.objects.order_by('-created_at', '-pk')
+
 
 class QuestionCategoryCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, CreateView):
     model = VendorQuestionCategory
@@ -400,7 +403,7 @@ class QuestionListView(InternalAccessMixin, ListView):
             qs = qs.filter(category_id=category)
         if answer_type:
             qs = qs.filter(answer_type=answer_type)
-        return qs
+        return qs.order_by('-created_at', '-pk')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -453,6 +456,9 @@ class QuestionSetListView(InternalAccessMixin, ListView):
     model = VendorQuestionSet
     template_name = 'vendor_data_collection/question_set_list.html'
     context_object_name = 'question_sets'
+
+    def get_queryset(self):
+        return VendorQuestionSet.objects.order_by('-created_at', '-pk')
 
 
 class QuestionSetCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, CreateView):
@@ -548,7 +554,7 @@ class AssignmentListView(InternalAccessMixin, ListView):
             qs = qs.filter(status=status)
         if year:
             qs = qs.filter(reporting_year=year)
-        return qs
+        return qs.order_by('-created_at', '-pk')
 
 
 class AssignmentCreateView(InternalAccessMixin, GeneratedCodePreviewMixin, CreateView):
@@ -829,7 +835,7 @@ class SubmittedDataListView(InternalAccessMixin, ListView):
             qs = qs.filter(Q(assignment__vendor__vendor_name__icontains=search) | Q(assignment__assignment_code__icontains=search) | Q(confirmation_id__icontains=search))
         if year:
             qs = qs.filter(assignment__reporting_year=year)
-        return qs
+        return qs.order_by('-submitted_at', '-pk')
 
 
 class SubmittedAssignmentDetailView(InternalAccessMixin, DetailView):
@@ -956,7 +962,9 @@ class VendorPortalDashboardView(VendorPortalAccessMixin, ListView):
             vendor=self.vendor_contact.vendor,
             contacts__vendor_contact=self.vendor_contact,
             contacts__is_active=True,
-        ).exclude(status=AssignmentStatus.CANCELLED).distinct().prefetch_related('assigned_questions')
+        ).exclude(status=AssignmentStatus.CANCELLED).distinct().prefetch_related(
+            'assigned_questions'
+        ).order_by('-created_at', '-pk')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -1015,32 +1023,70 @@ class VendorPortalResponseUpdateView(VendorPortalAccessMixin, View):
             messages.error(request, detail or 'Please correct the answer and try again.')
             return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
 
+        evidence_form = None
+        uploaded_file = request.FILES.get('file')
+        if uploaded_file:
+            evidence_form = VendorResponseEvidenceForm(request.POST, request.FILES)
+            if not evidence_form.is_valid():
+                messages.error(
+                    request,
+                    'Evidence could not be uploaded. Check the file type and ensure it is no larger than 10 MB.',
+                )
+                return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
+
         previous = _response_answer_snapshot(response)
-        response = form.save(commit=False)
-        now = timezone.now()
-        response.last_updated_by = request.user
-        response.last_updated_contact = self.vendor_contact
-        response.last_answered_at = now
-        response.last_saved_at = now
-        if response.first_answered_at is None and response.is_answered:
-            response.first_answered_by = request.user
-            response.first_answered_contact = self.vendor_contact
-            response.first_answered_at = now
-        response.is_draft = True
-        response.full_clean()
-        response.save()
-        VendorResponseHistory.objects.create(
-            response=response, assignment=assignment, vendor_contact=self.vendor_contact,
-            user=request.user, action=ResponseAction.DRAFT_SAVED,
-            previous_answer=previous, new_answer=_response_answer_snapshot(response),
-            change_summary='Vendor saved a draft answer.',
+        with transaction.atomic():
+            response = form.save(commit=False)
+            now = timezone.now()
+            response.last_updated_by = request.user
+            response.last_updated_contact = self.vendor_contact
+            response.last_answered_at = now
+            response.last_saved_at = now
+            if response.first_answered_at is None and response.is_answered:
+                response.first_answered_by = request.user
+                response.first_answered_contact = self.vendor_contact
+                response.first_answered_at = now
+            response.is_draft = True
+            response.full_clean()
+            response.save()
+            VendorResponseHistory.objects.create(
+                response=response, assignment=assignment, vendor_contact=self.vendor_contact,
+                user=request.user, action=ResponseAction.DRAFT_SAVED,
+                previous_answer=previous, new_answer=_response_answer_snapshot(response),
+                change_summary='Vendor saved a draft answer.',
+            )
+            if evidence_form:
+                evidence = evidence_form.save(commit=False)
+                evidence.response = response
+                evidence.original_filename = uploaded_file.name
+                evidence.file_size = uploaded_file.size
+                evidence.uploaded_by = request.user
+                evidence.uploaded_contact = self.vendor_contact
+                evidence.save()
+                if response.first_answered_at is None:
+                    response.first_answered_by = request.user
+                    response.first_answered_contact = self.vendor_contact
+                    response.first_answered_at = now
+                    response.save(update_fields=[
+                        "first_answered_by",
+                        "first_answered_contact",
+                        "first_answered_at",
+                        "updated_at",
+                    ])
+                VendorResponseHistory.objects.create(
+                    response=response, assignment=assignment, vendor_contact=self.vendor_contact,
+                    user=request.user, action=ResponseAction.EVIDENCE_UPLOADED,
+                    change_summary=f'Uploaded evidence: {evidence.original_filename}',
+                )
+            if assignment.first_started_at is None:
+                assignment.first_started_at = now
+            assignment.last_activity_at = now
+            assignment.status = AssignmentStatus.IN_PROGRESS
+            assignment.save(update_fields=['first_started_at', 'last_activity_at', 'status', 'updated_at'])
+        messages.success(
+            request,
+            'Answer saved and evidence uploaded.' if evidence_form else 'Answer saved.',
         )
-        if assignment.first_started_at is None:
-            assignment.first_started_at = now
-        assignment.last_activity_at = now
-        assignment.status = AssignmentStatus.IN_PROGRESS
-        assignment.save(update_fields=['first_started_at', 'last_activity_at', 'status', 'updated_at'])
-        messages.success(request, 'Answer saved.')
         return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
 
 
@@ -1074,6 +1120,25 @@ class VendorPortalEvidenceUploadView(VendorPortalAccessMixin, View):
         return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
 
 
+class VendorPortalEvidenceDownloadView(VendorPortalAccessMixin, View):
+    def get(self, request, pk):
+        evidence = get_object_or_404(
+            VendorResponseEvidence.objects.select_related("response__assignment"),
+            pk=pk,
+            is_active=True,
+            response__assignment__vendor=self.vendor_contact.vendor,
+            response__assignment__contacts__vendor_contact=self.vendor_contact,
+            response__assignment__contacts__is_active=True,
+        )
+        if not evidence.file:
+            raise PermissionDenied
+        return FileResponse(
+            evidence.file.open("rb"),
+            as_attachment=True,
+            filename=evidence.original_filename,
+        )
+
+
 class VendorPortalSubmitAssignmentView(VendorPortalAccessMixin, View):
     http_method_names = ['post']
 
@@ -1085,7 +1150,17 @@ class VendorPortalSubmitAssignmentView(VendorPortalAccessMixin, View):
             raise PermissionDenied('This assignment cannot be submitted.')
         questions = list(assignment.assigned_questions.all())
         responses = {r.assignment_question_id: r for r in VendorResponse.objects.filter(assignment=assignment)}
-        missing = [q for q in questions if q.is_required and (q.id not in responses or not responses[q.id].is_answered)]
+        missing = []
+        for question in questions:
+            if not question.is_required:
+                continue
+            response = responses.get(question.pk)
+            if question.answer_type == AnswerType.FILE:
+                answered = bool(response and response.evidence.filter(is_active=True).exists())
+            else:
+                answered = bool(response and response.is_answered)
+            if not answered:
+                missing.append(question)
         if missing:
             messages.error(request, f'{len(missing)} required question(s) still need an answer.')
             return redirect('vendor_data_collection:portal-assignment-detail', pk=assignment.pk)
