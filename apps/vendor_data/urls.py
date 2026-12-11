@@ -42,6 +42,7 @@ urlpatterns = [
     path('submitted-data/', views.SubmittedDataListView.as_view(), name='submitted-data-list'),
     path('submitted-data/export/csv/', views.SubmittedDataCSVView.as_view(), name='submitted-data-export-csv'),
     path('submitted-data/assignments/<int:pk>/', views.SubmittedAssignmentDetailView.as_view(), name='submitted-assignment-detail'),
+    path('submitted-data/assignments/<int:pk>/download/', views.SubmittedAssignmentPDFView.as_view(), name='submitted-assignment-pdf'),
     path('responses/<int:pk>/history/', views.ResponseHistoryView.as_view(), name='response-history'),
     path('evidence/<int:pk>/download/', views.EvidenceDownloadView.as_view(), name='evidence-download'),
 

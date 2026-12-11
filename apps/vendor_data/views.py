@@ -870,6 +870,33 @@ class SubmittedAssignmentDetailView(InternalAccessMixin, DetailView):
         return context
 
 
+class SubmittedAssignmentPDFView(InternalAccessMixin, View):
+    """Download the structured PDF report for a submitted vendor assignment."""
+
+    def get(self, request, pk):
+        from .submission_pdf import generate_vendor_submission_pdf
+
+        assignment = get_object_or_404(
+            VendorAssignment.objects.filter(
+                status__in=[AssignmentStatus.SUBMITTED, AssignmentStatus.CLOSED]
+            ).select_related("vendor", "question_set").prefetch_related(
+                "vendor__contacts",
+                "vendor__plants__city", "vendor__plants__state", "vendor__plants__country",
+                "plants__city", "plants__state", "plants__country",
+                "assigned_questions__response__evidence__uploaded_contact",
+                "assigned_questions__response__evidence__uploaded_by",
+                "submission_records__submitted_by_contact",
+                "submission_records__submitted_by_user",
+            ),
+            pk=pk,
+        )
+        buffer = generate_vendor_submission_pdf(assignment)
+        filename = f"{assignment.assignment_code}_submission.pdf"
+        response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
+
+
 class ResponseHistoryView(InternalAccessMixin, DetailView):
     model = VendorResponse
     template_name = 'vendor_data_collection/response_history.html'

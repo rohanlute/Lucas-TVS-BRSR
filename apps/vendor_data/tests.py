@@ -305,6 +305,75 @@ class DynamicTableQuestionTests(TestCase):
         self.assertContains(response, "vendor-table-builder.js")
 
 
+class SubmittedAssignmentPDFTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_user(
+            username="pdf-admin", password="test-password", is_staff=True,
+        )
+        self.client.force_login(self.admin)
+        vendor = Vendor.objects.create(vendor_code="PDF-VENDOR", vendor_name="PDF Vendor Ltd")
+        self.contact = VendorContact.objects.create(
+            vendor=vendor, full_name="Report Contact", email="report@example.com",
+            designation="ESG Manager", phone="+91 90000 00000", is_primary=True,
+        )
+        self.assignment = VendorAssignment.objects.create(
+            assignment_code="PDF-AS-001", vendor=vendor, title="Annual ESG Assessment",
+            reporting_year="2025-26", due_at=timezone.now() + timedelta(days=3),
+            assigned_by=self.admin, status=AssignmentStatus.SUBMITTED,
+            submitted_at=timezone.now(),
+        )
+        category = VendorQuestionCategory.objects.create(name="Environment", code="pdf-environment")
+        self.question = VendorAssignmentQuestion.objects.create(
+            assignment=self.assignment, question_code="ENV-01",
+            question_text="Describe the environmental program", category_name=category.name,
+            answer_type=AnswerType.LONG_TEXT, display_order=0,
+        )
+        VendorResponse.objects.create(
+            assignment=self.assignment, assignment_question=self.question,
+            answer_text="Line one\nLine two with <markup>.", is_draft=False,
+        )
+        VendorSubmission.objects.create(
+            assignment=self.assignment, confirmation_id="VDS-PDF-TEST",
+            submitted_by_contact=self.contact,
+        )
+
+    def test_pdf_downloads_for_submitted_and_closed_assignments(self):
+        url = reverse("vendor_data_collection:submitted-assignment-pdf", args=[self.assignment.pk])
+        for status in (AssignmentStatus.SUBMITTED, AssignmentStatus.CLOSED):
+            self.assignment.status = status
+            self.assignment.save(update_fields=["status", "updated_at"])
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], "application/pdf")
+            self.assertIn('attachment; filename="PDF-AS-001_submission.pdf"', response["Content-Disposition"])
+            self.assertTrue(response.content.startswith(b"%PDF-"))
+
+    def test_pdf_download_excludes_unsubmitted_assignments(self):
+        self.assignment.status = AssignmentStatus.IN_PROGRESS
+        self.assignment.save(update_fields=["status", "updated_at"])
+        response = self.client.get(reverse("vendor_data_collection:submitted-assignment-pdf", args=[self.assignment.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_table_answer_is_rendered_using_the_assignment_snapshot(self):
+        configuration = {
+            "title": "Energy use", "allow_add_rows": False, "allow_remove_rows": False,
+            "columns": [{"id": "col_source", "label": "Energy source"}, {"id": "col_qty", "label": "Quantity"}],
+            "rows": [{"id": "row_energy", "cells": [
+                {"id": "cell_source", "type": "label", "value": "Grid"},
+                {"id": "cell_qty", "type": "input", "input_type": "number", "required": False},
+            ]}],
+        }
+        self.question.answer_type = AnswerType.TABLE
+        self.question.table_configuration_snapshot = configuration
+        self.question.save(update_fields=["answer_type", "table_configuration_snapshot", "updated_at"])
+        response = self.question.response
+        response.answer_json = {"rows": [{"id": "row_energy", "values": {"col_qty": "42"}}]}
+        response.save(update_fields=["answer_json", "updated_at"])
+        download = self.client.get(reverse("vendor_data_collection:submitted-assignment-pdf", args=[self.assignment.pk]))
+        self.assertEqual(download.status_code, 200)
+        self.assertTrue(download.content.startswith(b"%PDF-"))
+
+
 class VendorPortalInvitationTests(TestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_user(
