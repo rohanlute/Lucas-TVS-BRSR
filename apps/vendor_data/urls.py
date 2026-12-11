@@ -40,7 +40,7 @@ urlpatterns = [
 
     # Submitted data and audit history
     path('submitted-data/', views.SubmittedDataListView.as_view(), name='submitted-data-list'),
-    path('submitted-data/export/csv/', views.SubmittedDataCSVView.as_view(), name='submitted-data-export-csv'),
+    path('submitted-data/export/excel/', views.SubmittedDataExcelView.as_view(), name='submitted-data-export-excel'),
     path('submitted-data/assignments/<int:pk>/', views.SubmittedAssignmentDetailView.as_view(), name='submitted-assignment-detail'),
     path('submitted-data/assignments/<int:pk>/download/', views.SubmittedAssignmentPDFView.as_view(), name='submitted-assignment-pdf'),
     path('responses/<int:pk>/history/', views.ResponseHistoryView.as_view(), name='response-history'),

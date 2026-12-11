@@ -1,7 +1,8 @@
 import hashlib
 import json
 import uuid
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
 from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
@@ -952,27 +953,300 @@ class EvidenceDownloadView(InternalAccessMixin, View):
         return response
 
 
-class SubmittedDataCSVView(InternalAccessMixin, View):
-    """Basic CSV export; use openpyxl/pandas if XLSX is required."""
+class SubmittedDataExcelView(InternalAccessMixin, View):
+    """Export submitted vendor answers and table responses as a styled workbook."""
+
+    NORMAL_HEADERS = [
+        "Vendor Name", "Vendor Code", "Assignment Code", "Reporting Year",
+        "Reporting Period", "Question Code", "Category", "Question", "Answer",
+        "Submitted At", "Confirmation ID",
+    ]
+    TABLE_ID_HEADERS = [
+        "Vendor Name", "Vendor Code", "Assignment Code", "Reporting Year",
+        "Reporting Period", "Question Code", "Category", "Question",
+        "Table Row Number",
+    ]
+    HEADER_FILL = "196B24"
+    ALT_FILL = "F2F7F2"
+    BORDER_COLOR = "D5DED7"
+
+    @staticmethod
+    def _submission_for(assignment):
+        return next(
+            (item for item in assignment.submission_records.all()
+             if item.status == SubmissionStatus.SUBMITTED),
+            None,
+        )
+
+    @staticmethod
+    def _normal_answer(question, response):
+        if response is None:
+            return None
+        value = response.get_answer_value()
+        if value in (None, "", [], {}):
+            value = None
+
+        if question.answer_type in {AnswerType.SHORT_TEXT, AnswerType.LONG_TEXT}:
+            return value if isinstance(value, str) or value is None else str(value)
+        if question.answer_type == AnswerType.NUMBER:
+            return response.answer_number
+        if question.answer_type == AnswerType.DATE:
+            return response.answer_date
+        if question.answer_type == AnswerType.YES_NO:
+            if response.answer_boolean is not None:
+                return "Yes" if response.answer_boolean else "No"
+            if value is None:
+                return None
+            return "Yes" if str(value).strip().lower() in {"yes", "true", "1"} else "No"
+        if question.answer_type in {AnswerType.SINGLE_SELECT, AnswerType.MULTI_SELECT}:
+            values = value if isinstance(value, list) else [value]
+            options_by_value = {
+                str(option.get("value")): str(option.get("label") or option.get("value"))
+                for option in (question.options_snapshot or [])
+                if isinstance(option, dict)
+            }
+            labels = [options_by_value.get(str(item), str(item)) for item in values if item not in (None, "")]
+            return ", ".join(labels) if labels else None
+        if question.answer_type == AnswerType.FILE:
+            filenames = [
+                evidence.original_filename or evidence.file.name
+                for evidence in (response.evidence.all() if response else [])
+                if evidence.is_active
+            ]
+            if filenames:
+                return ", ".join(filenames)
+            if isinstance(value, dict):
+                names = [value.get("name") or value.get("filename")]
+                return ", ".join(str(name) for name in names if name) or None
+            if isinstance(value, list):
+                names = [
+                    item.get("name") or item.get("filename") if isinstance(item, dict) else item
+                    for item in value
+                ]
+                return ", ".join(str(name) for name in names if name not in (None, "")) or None
+            return str(value) if value is not None else None
+
+        # Keep unexpected structured values readable without leaking JSON.
+        if isinstance(value, dict):
+            return ", ".join(f"{key}: {item}" for key, item in value.items())
+        if isinstance(value, list):
+            return ", ".join(str(item) for item in value)
+        return value
+
+    @staticmethod
+    def _write_cell(cell, value):
+        # Keep all externally supplied strings as literal cell text, even if
+        # they begin with a character Excel could interpret as a formula.
+        if isinstance(value, datetime) and timezone.is_aware(value):
+            value = timezone.localtime(value).replace(tzinfo=None)
+        cell.value = value
+        if isinstance(value, str):
+            cell.data_type = "s"
+
+    def _format_sheet(self, worksheet, rows):
+        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+        from openpyxl.utils import get_column_letter
+
+        for row_index, values in enumerate(rows, start=1):
+            worksheet.append([None] * len(values))
+            for column_index, value in enumerate(values, start=1):
+                cell = worksheet.cell(row=row_index, column=column_index)
+                self._write_cell(cell, value)
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+                cell.border = Border(
+                    left=Side(style="thin", color=self.BORDER_COLOR),
+                    right=Side(style="thin", color=self.BORDER_COLOR),
+                    top=Side(style="thin", color=self.BORDER_COLOR),
+                    bottom=Side(style="thin", color=self.BORDER_COLOR),
+                )
+                if row_index == 1:
+                    cell.fill = PatternFill("solid", fgColor=self.HEADER_FILL)
+                    cell.font = Font(bold=True, color="FFFFFF")
+                    cell.alignment = Alignment(vertical="center", wrap_text=True)
+                else:
+                    cell.fill = PatternFill(
+                        "solid", fgColor="FFFFFF" if row_index % 2 == 0 else self.ALT_FILL
+                    )
+                    if isinstance(value, datetime):
+                        cell.number_format = "dd mmm yyyy hh:mm"
+                    elif isinstance(value, date):
+                        cell.number_format = "dd mmm yyyy"
+                    elif isinstance(value, Decimal):
+                        cell.number_format = "#,##0.####"
+
+        worksheet.freeze_panes = "A2"
+        worksheet.auto_filter.ref = worksheet.dimensions
+        worksheet.row_dimensions[1].height = 32
+        for column_index in range(1, worksheet.max_column + 1):
+            max_length = max(
+                (len(str(worksheet.cell(row=r, column=column_index).value or ""))
+                 for r in range(1, worksheet.max_row + 1)),
+                default=10,
+            )
+            header = str(worksheet.cell(1, column_index).value or "")
+            width = min(max(max_length + 2, len(header) + 2, 12), 58)
+            worksheet.column_dimensions[get_column_letter(column_index)].width = width
+
+        for row_index in range(2, worksheet.max_row + 1):
+            estimated_lines = 1
+            for column_index in range(1, worksheet.max_column + 1):
+                value = worksheet.cell(row=row_index, column=column_index).value
+                if value is None:
+                    continue
+                width = worksheet.column_dimensions[get_column_letter(column_index)].width or 12
+                line_count = sum(
+                    max(1, (len(line) + max(int(width) - 2, 1) - 1) // max(int(width) - 2, 1))
+                    for line in str(value).splitlines() or [""]
+                )
+                estimated_lines = max(estimated_lines, line_count)
+            worksheet.row_dimensions[row_index].height = min(max(estimated_lines * 14, 24), 400)
+
     def get(self, request, *args, **kwargs):
-        import csv
-        from io import StringIO
-        output = StringIO()
-        writer = csv.writer(output)
-        writer.writerow(['Vendor', 'Assignment', 'Reporting Year', 'Reporting Period', 'Question Code', 'Question', 'Answer', 'Submitted At', 'Confirmation ID'])
-        qs = VendorAssignment.objects.filter(status__in=[AssignmentStatus.SUBMITTED, AssignmentStatus.CLOSED]).select_related('vendor').prefetch_related('assigned_questions__response', 'submission_records')
-        for assignment in qs:
-            latest = assignment.submission_records.filter(status=SubmissionStatus.SUBMITTED).first()
+        from io import BytesIO
+        from openpyxl import Workbook
+        from openpyxl.styles import Font
+        from .table_questions import build_table_presentation
+
+        assignments = list(
+            VendorAssignment.objects.filter(
+                status__in=[AssignmentStatus.SUBMITTED, AssignmentStatus.CLOSED]
+            ).select_related("vendor").prefetch_related(
+                "assigned_questions__response__evidence",
+                "submission_records",
+            ).order_by("vendor__vendor_name", "assignment_code")
+        )
+
+        normal_rows = [self.NORMAL_HEADERS]
+        table_identifiers = []
+        table_data = []
+        dynamic_headers = []
+        dynamic_header_set = set()
+
+        for assignment in assignments:
+            submission = self._submission_for(assignment)
+            submitted_at = submission.submitted_at if submission else assignment.submitted_at
+            confirmation_id = submission.confirmation_id if submission else ""
+            reporting_period = assignment.reporting_period_label or assignment.reporting_period
+
             for question in assignment.assigned_questions.all():
-                response = getattr(question, 'response', None)
-                answer = ''
-                if response:
-                    answer = response.get_answer_value()
-                    if isinstance(answer, (dict, list)):
-                        answer = json.dumps(answer, ensure_ascii=False)
-                writer.writerow([assignment.vendor.vendor_name, assignment.assignment_code, assignment.reporting_year, assignment.reporting_period_label, question.question_code, question.question_text, answer, latest.submitted_at.isoformat() if latest else '', latest.confirmation_id if latest else ''])
-        result = HttpResponse(output.getvalue(), content_type='text/csv; charset=utf-8')
-        result['Content-Disposition'] = 'attachment; filename="vendor-submitted-data.csv"'
+                try:
+                    response = question.response
+                except VendorResponse.DoesNotExist:
+                    response = None
+
+                if question.answer_type != AnswerType.TABLE:
+                    normal_rows.append([
+                        assignment.vendor.vendor_name,
+                        assignment.vendor.vendor_code,
+                        assignment.assignment_code,
+                        assignment.reporting_year,
+                        reporting_period,
+                        question.question_code,
+                        question.category_name,
+                        question.question_text,
+                        self._normal_answer(question, response),
+                        submitted_at,
+                        confirmation_id,
+                    ])
+                    continue
+
+                configuration = question.table_configuration_snapshot or {}
+                try:
+                    presentation = build_table_presentation(
+                        configuration,
+                        response.answer_json if response else {"rows": []},
+                    )
+                except (TypeError, ValueError, ValidationError):
+                    # A missing/invalid legacy snapshot still gets a clearly
+                    # identified row without exposing the underlying JSON.
+                    table_identifiers.append([
+                        assignment.vendor.vendor_name, assignment.vendor.vendor_code,
+                        assignment.assignment_code, assignment.reporting_year,
+                        reporting_period, question.question_code, question.category_name,
+                        question.question_text, "",
+                    ])
+                    table_data.append({})
+                    continue
+
+                columns = presentation.get("columns", [])
+                for column in columns:
+                    label = str(column.get("label") or column.get("id") or "Column")
+                    # Prefix with the question code so distinct table schemas
+                    # cannot silently share a column with different meaning.
+                    header = f"{assignment.assignment_code} / {question.question_code} v{question.question_version} | {label}"
+                    if header not in dynamic_header_set:
+                        dynamic_header_set.add(header)
+                        dynamic_headers.append(header)
+
+                presented_rows = presentation.get("rows", [])
+                if not presented_rows:
+                    presented_rows = [{"cells": []}]
+                for row_number, presented_row in enumerate(presented_rows, start=1):
+                    values = {}
+                    for column, cell in zip(columns, presented_row.get("cells", [])):
+                        header = f"{assignment.assignment_code} / {question.question_code} v{question.question_version} | {column.get('label') or column.get('id') or 'Column'}"
+                        if cell.get("type") == "label":
+                            value = cell.get("value", "")
+                        else:
+                            value = cell.get("answer", "")
+                        input_type = cell.get("input_type")
+                        if input_type in {"number", "decimal"} and value not in (None, ""):
+                            try:
+                                value = Decimal(str(value))
+                            except Exception:
+                                pass
+                        elif input_type == "date" and value:
+                            try:
+                                value = date.fromisoformat(str(value))
+                            except ValueError:
+                                pass
+                        elif input_type == "yes_no" and value not in (None, ""):
+                            value = "Yes" if value is True or str(value).strip().lower() in {"yes", "true", "1"} else "No"
+                        elif cell.get("type") == "calculated" and value not in (None, ""):
+                            try:
+                                value = Decimal(str(value))
+                            except Exception:
+                                pass
+                        if isinstance(value, (dict, list)):
+                            value = ", ".join(str(item) for item in value) if isinstance(value, list) else ""
+                        values[header] = value
+                    table_identifiers.append([
+                        assignment.vendor.vendor_name,
+                        assignment.vendor.vendor_code,
+                        assignment.assignment_code,
+                        assignment.reporting_year,
+                        reporting_period,
+                        question.question_code,
+                        question.category_name,
+                        question.question_text,
+                        row_number,
+                    ])
+                    table_data.append(values)
+
+        table_rows = [self.TABLE_ID_HEADERS + dynamic_headers]
+        for identifiers, values in zip(table_identifiers, table_data):
+            table_rows.append(identifiers + [values.get(header, "") for header in dynamic_headers])
+
+        workbook = Workbook()
+        submitted_sheet = workbook.active
+        submitted_sheet.title = "Submitted Data"
+        self._format_sheet(submitted_sheet, normal_rows)
+
+        table_sheet = workbook.create_sheet("Table Responses")
+        self._format_sheet(table_sheet, table_rows)
+
+        # Use distinct header styling while preserving the requested green fill.
+        for worksheet in workbook.worksheets:
+            for cell in worksheet[1]:
+                cell.font = Font(bold=True, color="FFFFFF")
+
+        output = BytesIO()
+        workbook.save(output)
+        result = HttpResponse(
+            output.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        result["Content-Disposition"] = 'attachment; filename="vendor-submitted-data.xlsx"'
         return result
 
 
