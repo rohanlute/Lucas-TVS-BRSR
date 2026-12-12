@@ -15,10 +15,57 @@
       for (let r=r1; r<=r2; r++) for(let c=c1;c<=c2;c++) refs.push(`${colLetters(c)}${r+1}`);
       return `SUM(${refs.join(',')})`;
     });
-    expr = expr.replace(/\bSUM\s*\(([^()]*)\)/gi, (_, args) => String(args.split(',').reduce((sum, ref) => sum + Number(resolve(ref.trim())), 0)));
-    expr = expr.replace(/\b([A-Z]+[1-9][0-9]*)\b/gi, (_, ref) => String(resolve(ref)));
-    if (!/^[\d\s.+*/()\-]+$/.test(expr)) return '';
-    try { const value = Function(`"use strict"; return (${expr})`)(); return Number.isFinite(value) ? String(value) : ''; } catch { return ''; }
+    const tokens = expr.match(/\s*(?:SUM|[A-Z]{1,3}[1-9][0-9]*|(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/,])/gi);
+    if (!tokens || tokens.join('').replace(/\s/g, '').toUpperCase() !== expr.replace(/\s/g, '').toUpperCase()) return '';
+    const source = tokens.map((token) => token.trim());
+    let position = 0;
+    const parsePrimary = () => {
+      const token = source[position++];
+      if (token === '+' || token === '-') {
+        const value = parsePrimary();
+        return token === '-' ? -value : value;
+      }
+      if (token === '(') {
+        const value = parseExpression();
+        if (source[position++] !== ')') throw new Error('Unclosed group');
+        return value;
+      }
+      if (/^SUM$/i.test(token || '')) {
+        if (source[position++] !== '(') throw new Error('Invalid SUM');
+        let total = 0;
+        while (position < source.length && source[position] !== ')') {
+          total += parseExpression();
+          if (source[position] === ',') position++;
+          else if (source[position] !== ')') throw new Error('Invalid SUM arguments');
+        }
+        if (source[position++] !== ')') throw new Error('Unclosed SUM');
+        return total;
+      }
+      if (/^[A-Z]{1,3}[1-9][0-9]*$/i.test(token || '')) return resolve(token);
+      const value = Number(token);
+      if (!Number.isFinite(value)) throw new Error('Invalid number');
+      return value;
+    };
+    const parseProduct = () => {
+      let value = parsePrimary();
+      while (source[position] === '*' || source[position] === '/') {
+        const operator = source[position++], right = parsePrimary();
+        value = operator === '*' ? value * right : value / right;
+      }
+      return value;
+    };
+    const parseExpression = () => {
+      let value = parseProduct();
+      while (source[position] === '+' || source[position] === '-') {
+        const operator = source[position++], right = parseProduct();
+        value = operator === '+' ? value + right : value - right;
+      }
+      return value;
+    };
+    try {
+      const value = parseExpression();
+      return position === source.length && Number.isFinite(value) ? String(value) : '';
+    } catch { return ''; }
     function resolve(ref) {
       const [r,c] = parseRef(ref), row = table.querySelectorAll('tbody tr[data-table-row]')[r];
       const cell = row?.children[c];

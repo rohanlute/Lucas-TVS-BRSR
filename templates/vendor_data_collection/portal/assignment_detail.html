@@ -608,7 +608,7 @@
                                             {% if cell.type == 'label' %}
                                                 <span class="vtr-label">{{ cell.value }}</span> 
                                             {% elif cell.type == 'calculated' %}
-                                                <output class="vtr-calculated">{{ cell.answer }}</output>
+                                                <output class="vtr-calculated" aria-label="Calculated value" aria-readonly="true">{{ cell.answer }}</output>
                                             {% elif cell.input_type == 'dropdown' %}
                                                 <select class="form-select vtr-value">
                                                     <option value="">Select…</option>
@@ -649,7 +649,7 @@
                                     {% if cell.type == 'label' %}
                                         <span class="vtr-label">{{ cell.value }}</span>
                                     {% elif cell.type == 'calculated' %}
-                                        <output class="vtr-calculated"></output>
+                                        <output class="vtr-calculated" aria-label="Calculated value" aria-readonly="true"></output>
                                     {% elif cell.input_type == 'dropdown' %}
                                         <select class="form-select vtr-value">
                                             <option value="">Select…</option>
