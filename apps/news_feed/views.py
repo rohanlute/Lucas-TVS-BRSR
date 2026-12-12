@@ -14,6 +14,7 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
 from django.views.generic import *
+from apps.accounts.templatetags.permission_tags import has_perm
 from .forms import *
 from .models import *
 from django.utils.dateparse import parse_date
@@ -356,44 +357,15 @@ def cancel_pending_deliveries(content, reason):
 
 # Permission mixin
 class NewsEventPermissionRequiredMixin(PermissionRequiredMixin):
-    """Support Django permissions and role.permissions M2M permissions."""
+    """Check module permissions through the shared role permission helper."""
 
     raise_exception = True
 
     def has_permission(self):
         user = self.request.user
-        if not user.is_authenticated:
-            return False
-        if user.is_superuser:
-            return True
-        if super().has_permission():
-            return True
-
         required = self.get_permission_required()
-        role = getattr(user, "role", None)
-        role_permissions = getattr(role, "permissions", None) if role else None
-        if role_permissions is None:
-            return False
-
-        try:
-            assigned_permissions = role_permissions.all()
-        except (AttributeError, TypeError):
-            return False
-
-        assigned = set()
-        for permission in assigned_permissions:
-            codename = getattr(permission, "codename", None) or getattr(
-                permission, "code", None
-            )
-            content_type = getattr(permission, "content_type", None)
-            app_label = getattr(content_type, "app_label", None)
-            if codename and app_label:
-                assigned.add(f"{app_label}.{codename}")
-            elif codename:
-                assigned.add(codename)
-
         return all(
-            permission in assigned or permission.rsplit(".", 1)[-1] in assigned
+            has_perm(user, permission.rsplit(".", 1)[-1])
             for permission in required
         )
 

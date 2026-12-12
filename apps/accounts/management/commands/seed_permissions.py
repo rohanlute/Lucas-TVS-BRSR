@@ -44,6 +44,9 @@ class Command(BaseCommand):
 
             #News Feed Module
             ('ACCESS_NEWS_FEED', 'Access News Feed Module', 'Can access news feed module', 'MODULE_ACCESS', 'News Feed', 0),
+
+            #Vendor Data Collection Module
+            ('ACCESS_VENDOR_DATA', 'Access Vendor Data Module', 'Can access vendor data module', 'MODULE_ACCESS', 'Vendor Data', 0),
         ]
 
         created = 0

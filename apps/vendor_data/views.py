@@ -23,14 +23,15 @@ from .models import _next_generated_code
 from .forms import *
 from .table_questions import build_table_presentation, validate_table_response
 from .dashboard_analytics import *
+from apps.accounts.models import *
+from apps.accounts.templatetags.permission_tags import has_perm
 
 class InternalAccessMixin(LoginRequiredMixin, UserPassesTestMixin):
-    """Replace test_func with the project's granular permission checks if needed."""
+    """Require the module permission using the same role checks as BRSR."""
     login_url = 'login'
 
     def test_func(self):
-        user = self.request.user
-        return user.is_authenticated and (user.is_staff or user.is_superuser)
+        return has_perm(self.request.user, 'ACCESS_VENDOR_DATA')
 
 
 class GeneratedCodePreviewMixin:
