@@ -1,5 +1,5 @@
 from datetime import timedelta
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
@@ -404,6 +404,23 @@ class VendorPortalInvitationTests(TestCase):
         login_page = self.client.get(response.url)
         self.assertEqual(login_page.status_code, 200)
         self.assertNotContains(login_page, "nxl-navigation")
+
+    @override_settings(SITE_URL="http://127.0.0.1:8000")
+    @patch("apps.vendor_data.invitations.EmailService.send_email", return_value=True)
+    def test_invitation_uses_request_host_when_site_url_is_local_default(self, send_email):
+        from .invitations import send_assignment_invitation
+
+        self.assertTrue(send_assignment_invitation(
+            self.link.pk,
+            "https://brsr.protegk-it.com/vendor_data/portal/login/",
+            "https://brsr.protegk-it.com/vendor_data/portal/assignments/1/",
+        ))
+
+        email_context = send_email.call_args.kwargs["context"]
+        self.assertEqual(
+            email_context["portal_url"],
+            "https://brsr.protegk-it.com/vendor_data/portal/login/",
+        )
 
     @patch("apps.vendor_data.invitations.EmailService.send_email", return_value=True)
     def test_assignment_invitation_emails_generated_portal_password(self, send_email):

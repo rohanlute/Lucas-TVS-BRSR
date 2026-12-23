@@ -93,9 +93,14 @@ def send_assignment_invitation(link_id, portal_url, assignment_url, is_update=Fa
 
             parsed_portal_url = urlsplit(portal_url)
             site_url = getattr(settings, "SITE_URL", "").rstrip("/")
-            if site_url:
+            has_absolute_portal_url = bool(
+                parsed_portal_url.scheme and parsed_portal_url.netloc
+            )
+            site_hostname = urlsplit(site_url).hostname
+            is_local_site_url = site_hostname in {"localhost", "127.0.0.1", "::1"}
+            if site_url and (not is_local_site_url or not has_absolute_portal_url):
                 portal_url = f"{site_url}{reverse('vendor_data_collection:portal-login')}"
-            elif not parsed_portal_url.scheme or not parsed_portal_url.netloc:
+            elif not has_absolute_portal_url:
                 portal_url = reverse("vendor_data_collection:portal-login")
 
             subject_prefix = "Updated vendor assignment" if is_update else "New vendor assignment"
