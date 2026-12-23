@@ -122,14 +122,12 @@
             <i class="fas fa-archive"></i>
             <span>This item is archived. Restore it before editing, publishing, cancelling, or changing its attachments.</span>
           </div>
-          {% if perms.news_feed.change_newsevent or request.user.is_superuser %}
           <form method="post" action="{% url 'news_events:news_event_restore' news_event.pk %}">
             {% csrf_token %}
             <button class="news-btn news-btn-primary w-100" type="submit">
               <i class="fas fa-box-open"></i> Restore
             </button>
           </form>
-          {% endif %}
           {% else %}
           {% if news_event.status == 'DRAFT' %}
           <div class="draft-publish-note" role="note">
@@ -137,7 +135,6 @@
             <span>This {% if news_event.is_event %}event{% else %}news item{% endif %} is in Draft. First save or schedule it so it can be published on the dashboard.</span>
           </div>
           {% endif %}
-          {% if perms.news_feed.change_newsevent or request.user.is_superuser %}
           {% if news_event.status == 'SCHEDULED' %}
           <form method="post" action="{% url 'news_events:news_event_publish' news_event.pk %}" data-publish-form>
             {% csrf_token %}
@@ -164,12 +161,9 @@
             </button>
           </form>
           {% endif %}
-          {% endif %}
-          {% if perms.news_feed.delete_newsevent or request.user.is_superuser %}
           <a class="news-btn news-btn-outline w-100 text-danger" href="{% url 'news_events:news_event_delete' news_event.pk %}">
             <i class="fas fa-trash"></i> Delete
           </a>
-          {% endif %}
           {% endif %}
         </div>
       </section>

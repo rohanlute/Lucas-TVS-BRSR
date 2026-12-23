@@ -391,9 +391,7 @@
       <p class="news-subtitle">Create news and events, choose the plants that see them, and set reminders.</p>
     </div>
     <div class="master-actions d-flex flex-wrap gap-2">
-      {% if perms.news_feed.add_newsevent or request.user.is_superuser %}
       <a class="news-btn news-btn-primary" href="{% url 'news_events:news_event_create' %}"><i class="fas fa-plus"></i> Add News / Event</a>
-      {% endif %}
     </div>
   </div>
 
