@@ -274,6 +274,7 @@
                 </li>
                 {% endif %}
 
+                {% if request.user|has_perm:'ACCESS_VENDOR_DATA' %}
                 <li class="nxl-item nxl-hasmenu">
                     <a href="javascript:void(0);" class="nxl-link">
                         <span class="nxl-micon"><i class="fas fa-truck"></i></span>
@@ -290,6 +291,7 @@
                         <li class="nxl-item"><a class="nxl-link" href="{% url 'vendor_data_collection:submitted-data-list' %}"><i class="fas fa-database"></i> Submitted Data</a></li>
                     </ul>
                 </li>
+                {% endif %}
 
                 <li class="nxl-item nxl-hasmenu">
                     <a href="javascript:void(0);" class="nxl-link">
